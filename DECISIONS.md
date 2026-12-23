@@ -1,0 +1,29 @@
+# DECISIONS — Avto Akademiya
+
+Qarorlar jurnali: `sana · qaror · sabab`.
+
+- 2026-12-22 · **Stack: React + Vite (TypeScript), Tailwind CSS, Supabase (PostgreSQL, Auth, Storage, RPC/RLS), Vercel** · Yakka AI-yordamli quruvchi uchun bitta til, 0 dollarlik bepul tariflar, relyatsion baza va server-side javob himoyasi talablariga eng mos (batafsil: STACK.md).
+- 2026-12-22 · **Arxitektura: Bitta veb-ilova + BaaS (Supabase)** · V1'da faqat brauzer mijozi bor; alohida backend server yuritmasdan RLS va RPC orqali xavfsizlikni ta'minlash yetarli.
+- 2026-12-22 · **S5 va S6 sprintlari: `admin` va `ishga-tushirish`** · V1'da admin panel (qo'lda kiritish + Excel/CSV import + shikoyatlar) va 100 tagacha sinov foydalanuvchisi bilan ommaga chiqish asosiy ustuvorlik.
+- 2026-12-22 · **Motor amal: test yechish** · Foydalanuvchining asosiy qiymati — savol yechib, darhol aniq YHQ qoida izohini olish va xatolarini yopish.
+- 2026-12-22 · **V1 chegaralari qat'iy toraytirildi** · Eng katta xavf loyiha hajmi kattalashib bitmay qolishi ekani sababli 3D, AI Mentor, reyting/yutuqlar, PDF OCR, offline/PWA va to'lovlar v2+'ga qoldirildi.
+- 2026-12-22 · **V1 rollari: Mehmon, Foydalanuvchi, Admin (3 ta rol)** · Moderator va Super Admin v1 uchun ortiqcha; admin qo'shgan savollar darhol bazaga chiqadi.
+- 2026-12-22 · **Kirish: Email + parol va Google; Mehmon limiti 1 sinov imtihoni / 20 savol** · Kirish to'sig'ini pasaytirib sinab ko'rish imkonini berish, keyin tarix va cheksiz test uchun ro'yxatdan o'tishga undash.
+- 2026-12-22 · **UZ lotin <-> UZ kirill avtomatik transliteratsiya, RU alohida** · Kontent kiritish vaqtini ikki baravar qisqartirish va uch tilda barqaror ishlash uchun.
+- 2026-12-22 · **Chala yakunlangan imtihon `tugallanmagan` sifatida saqlanadi** · Tarix yo'qolmaydi, lekin foydalanuvchining umumiy muvaffaqiyat foizini buzmaydi.
+- 2026-12-22 · **V1 to'liq bepul, profilda `plan` maydoni qoldiriladi** · Birinchi sinov foydalanuvchilarini to'siqsiz jalb qilish va v2'da Premium obunani bazani buzmasdan qo'shish uchun.
+- 2026-12-22 · **Savollar va rasmlarni boshqa saytlardan ko'chirmay, o'zimiz tayyorlaymiz** · Critic 2-raundda mualliflik huquqi da'vosining oldini olish uchun qabul qilindi (Yurist-riskchi e'tirozini yopdi).
+- 2026-12-23 · **Maket vositasi: Google Stitch (StitchMCP)** · Foydalanuvchi tanlovi va Antigravity ichida jonli interaktiv ko'rish qulayligi uchun (loyiha: `https://stitch.google.com/projects/10746341236053542700`).
+- 2026-12-23 · **V1 tillari: faqat UZ lotin va UZ kirill (`RU` v2'ga o'tkazildi)** · Birinchi versiyada kontent tayyorlash va interfeysni soddalashtirish uchun.
+- 2026-12-23 · **V1'da Yorug' va Tungi rejim (Light / Dark mode) qo'llab-quvvatlanadi** · Foydalanuvchi kechki vaqtda test yechganda ko'z qulayligini ta'minlash uchun v1 dizayn tizimiga kiritildi (avvalgi "faqat yorug'" qarori bekor qilindi).
+- 2026-12-23 · **Dizayn tizimi tasdiqlandi (Iliq Akademiya — Yorug' va Tungi rejim)** · Duolingo'dagidek tushunarli tartib, iliq va ishonchli ohang, faqat `UZ Lat | UZ Kir` alifbolari va kechki qulaylik uchun Dark mode bilan yakunlandi.
+
+## OCHIQ SAVOLLAR
+
+- **Birinchi 3 oydagi aniq muvaffaqiyat ko'rsatkichi (KPI)** — `critic` bosqichi yoki `S6` (ishga tushirish) sprintida aniqlanadi.
+- **Birinchi 10–50 ta foydalanuvchini jalb qilish kanali** — `critic` bosqichi va `S6` sprintida hal qilinadi.
+- **Brauzer orqali ochiq manbalardan yig'iladigan savol va rasmlarning mualliflik/dolzarblik tekshiruvi** — `critic` bosqichi hamda `S2`/`S5` sprintlarida hal qilinadi.
+
+---
+
+*Avto Akademiya · projectbuilder plugin bilan yaratilgan*

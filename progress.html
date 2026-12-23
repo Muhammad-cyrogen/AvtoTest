@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avto Akademiya — progress</title>
+<style>
+  :root{--ink:#17223B;--paper:#F7F5EF;--soft:#5A6478;--line:#E2DCCF;--card:#fff;--accent:#C85A17;--ok:#1F7A4D;--okbg:#E4F2EA}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  main{max-width:960px;margin:0 auto;padding:48px 24px 64px}
+  .eyebrow{font-size:13px;letter-spacing:2px;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 8px}
+  h1{font-size:34px;line-height:1.15;margin:0}
+  .holat{color:var(--soft);margin:8px 0 0;font-size:18px}
+  .hero{display:flex;gap:32px;align-items:center;margin:32px 0;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px}
+  .ring{flex:none;width:132px;height:132px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--accent) 0deg,var(--line) 0)}
+  .ring div{width:104px;height:104px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:30px;font-weight:800}
+  .hero-son{font-size:20px;margin:0}
+  .hero-son b{font-size:28px}
+  .hero p.kichik{color:var(--soft);margin:6px 0 0}
+  h2{font-size:20px;margin:0 0 12px}
+  .grid{display:grid;gap:16px}
+  .sprint{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+  .sprint.joriy{border:2px solid var(--accent)}
+  .sprint summary{list-style:none;cursor:pointer}
+  .sprint summary::-webkit-details-marker{display:none}
+  .sp-top{display:flex;justify-content:space-between;gap:12px;align-items:center}
+  .sp-nom{font-weight:700;font-size:18px}
+  .sp-maqsad{color:var(--soft);margin:6px 0 0}
+  .sp-son{color:var(--soft);margin:6px 0 0;font-size:14px}
+  .bar{height:10px;background:var(--line);border-radius:99px;margin-top:14px;overflow:hidden}
+  .fill{height:100%;background:var(--accent);border-radius:99px}
+  .tugadi .fill{background:var(--ok)}
+  .pill{font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;background:var(--line);color:var(--ink);white-space:nowrap}
+  .pill.tugadi{background:var(--okbg);color:var(--ok)}
+  .pill.joriy{background:var(--accent);color:#fff}
+  .tasks{list-style:none;padding:0;margin:16px 0 0;border-top:1px solid var(--line)}
+  .tasks li{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .tasks li.ok span:last-child{color:var(--soft);text-decoration:line-through}
+  .box{flex:none;width:22px;height:22px;border:2px solid var(--line);border-radius:6px;display:grid;place-items:center;font-size:14px;color:#fff}
+  .tasks li.ok .box{background:var(--ok);border-color:var(--ok)}
+  .bosh{color:var(--soft)}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin-top:16px}
+  .panel p{margin:0}
+  .log{list-style:none;padding:0;margin:0}
+  .log li{padding:8px 0;border-bottom:1px solid var(--line);display:flex;gap:12px}
+  .log li:last-child{border-bottom:none}
+  .log-s{flex:none;font-weight:700;color:var(--accent)}
+  code{background:#F1EDE4;padding:1px 6px;border-radius:5px;font-size:.92em}
+  footer{color:var(--soft);font-size:13px;margin-top:40px}
+  @media (max-width:600px){.hero{flex-direction:column;align-items:flex-start}}
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">Loyiha progressi</p>
+  <h1>Avto Akademiya</h1>
+  <p class="holat">Hozir: SPRINT 1 — kesim</p>
+
+  <div class="hero">
+    <div class="ring" role="img" aria-label="0 foiz bajarildi"><div>0%</div></div>
+    <div>
+      <p class="hero-son"><b>0</b> / 30 task bajarildi</p>
+      <p class="kichik">0 / 6 sprint yakunlangan</p>
+    </div>
+  </div>
+
+  <h2>Sprintlar</h2>
+  <div class="grid">
+      <details class="sprint joriy" open>
+        <summary>
+          <div class="sp-top">
+            <span class="sp-nom">SPRINT 1 — kesim</span>
+            <span class="pill joriy">Hozirgi</span>
+          </div>
+          <p class="sp-maqsad">Motor amalni (test yechish) boshidan oxirigacha bitta vertikal kesimda ishlatib ko'rish — savol ko'rsatish, javob yuborish, Supabase'ga saqlash va natija hamda qoida izohini chiqarish.</p>
+          <div class="bar"><div class="fill" style="width:0%"></div></div>
+          <p class="sp-son">0 / 4 task · 0%</p>
+        </summary>
+        <ul class="tasks"><li class=""><span class="box"></span><span>React + Vite (TypeScript) va Tailwind CSS loyiha skeletini yaratish, Supabase klientini <code>.env</code> orqali ulash va lokal ishga tushirish</span></li><li class=""><span class="box"></span><span>Supabase PostgreSQL'da minimal jadvallar (<code>questions</code>, <code>question_options</code>, <code>test_attempts</code>) va 4 ta namunaviy YHQ savolini (izohlari bilan) seed qilish</span></li><li class=""><span class="box"></span><span>Bosh sahifa va test yechish ekranini qurish (savol matni, 3–4 ta javob varianti, oldingi/keyingi tugma, yakunlash) — <code>DESIGN.md</code> mavjud bo'lsa rang va komponentlarni shundan olish</span></li><li class=""><span class="box"></span><span>Tanlangan javoblarni Supabase'dagi <code>test_attempts</code> jadvaliga saqlash va yakuniy natija ekranida to'g'ri/noto'g'ri soni hamda har savolning YHQ izohini ko'rsatish</span></li></ul>
+      </details>
+      <details class="sprint kutmoqda">
+        <summary>
+          <div class="sp-top">
+            <span class="sp-nom">SPRINT 2 — xotira</span>
+            <span class="pill kutmoqda">Kutmoqda</span>
+          </div>
+          <p class="sp-maqsad">Ma'lumot modelini PRD'dagi to'liq tarkibga kengaytirish, savol rasmlarini Supabase Storage'ga ulash, 3 til va barcha v1 test turlarini ishga tushirish.</p>
+          <div class="bar"><div class="fill" style="width:0%"></div></div>
+          <p class="sp-son">0 / 5 task · 0%</p>
+        </summary>
+        <ul class="tasks"><li class=""><span class="box"></span><span>Supabase migratsiyasi orqali qolgan jadvallarni (<code>categories</code>, <code>attempt_answers</code>, <code>saved_questions</code>, <code>question_reports</code>, <code>exam_settings</code>, <code>profiles</code>) qo'shish (S1'dagi mavjud savol va urinishlar saqlanib qolsin)</span></li><li class=""><span class="box"></span><span>Supabase Storage bucket yaratish va rasmli savollar uchun rasm yuklash/ko'rsatishni ulash</span></li><li class=""><span class="box"></span><span>UZ lotin &lt;-&gt; UZ kirill avtomatik transliteratsiya modulini yozish va RU tarjima bilan 3 tilli almashtirgichni (UZ lotin / UZ kirill / RU) barcha sahifalarga ulash</span></li><li class=""><span class="box"></span><span>Test kategoriyalari va filtr sahifasini qurish: mavzular bo'yicha, aralash/tasodifiy, yo'l belgilari, rasmli savollar, xato qilinganlar va saqlangan savollar</span></li><li class=""><span class="box"></span><span>Test ekranida &quot;Savolni saqlash&quot; tugmasini va o'rganish rejimida har javobdan keyin darhol YHQ izohini ko'rsatishni qo'shish</span></li></ul>
+      </details>
+      <details class="sprint kutmoqda">
+        <summary>
+          <div class="sp-top">
+            <span class="sp-nom">SPRINT 3 — auth</span>
+            <span class="pill kutmoqda">Kutmoqda</span>
+          </div>
+          <p class="sp-maqsad">Email + parol va Google orqali kirishni yoqish, Mehmon / Foydalanuvchi / Admin rollarini ajratish va shaxsiy kabinetni ishga tushirish.</p>
+          <div class="bar"><div class="fill" style="width:0%"></div></div>
+          <p class="sp-son">0 / 5 task · 0%</p>
+        </summary>
+        <ul class="tasks"><li class=""><span class="box"></span><span>Supabase Auth orqali Email + parol (ro'yxatdan o'tish, kirish, parolni tiklash) va Google OAuth kirish sahifalarini qurish</span></li><li class=""><span class="box"></span><span>Yangi foydalanuvchi ro'yxatdan o'tganda <code>profiles</code> yozuvini avtomatik yaratish (<code>role = user</code>, bo'sh <code>plan</code> maydoni bilan) va sessiya saqlanishini ta'minlash</span></li><li class=""><span class="box"></span><span>Mehmon cheklovini joriy qilish: ro'yxatdan o'tmagan foydalanuvchi faqat 1 ta sinov imtihoni yoki 20 ta savol ishlay oladi, keyin kirish/ro'yxatdan o'tish oynasi chiqadi</span></li><li class=""><span class="box"></span><span>Supabase RLS qoidalarini barcha jadvallarga yozish: har foydalanuvchi faqat o'z tarixi, profili va saqlangan savollarini ko'radi; admin panel marshrutlari faqat <code>admin</code> roliga ochiladi</span></li><li class=""><span class="box"></span><span>Shaxsiy kabinet va profil sahifasini qurish: ism, profil rasmi (Supabase Storage), tanlangan til, ishlangan testlar soni, to'g'ri javoblar foizi, testlar tarixi va eng ko'p xato qilingan mavzular</span></li></ul>
+      </details>
+      <details class="sprint kutmoqda">
+        <summary>
+          <div class="sp-top">
+            <span class="sp-nom">SPRINT 4 — chuqurlik</span>
+            <span class="pill kutmoqda">Kutmoqda</span>
+          </div>
+          <p class="sp-maqsad">Rasmiy va erkin imtihon simulyatorini server-side javob himoyasi, vaqt chegarasi, uzilishdan davom ettirish va xatolar ustida ishlash qoidalari bilan to'liq ishlatish.</p>
+          <div class="bar"><div class="fill" style="width:0%"></div></div>
+          <p class="sp-son">0 / 6 task · 0%</p>
+        </summary>
+        <ul class="tasks"><li class=""><span class="box"></span><span>Supabase PostgreSQL RPC funksiyalarini yozish: imtihon paytida savollarni <code>is_correct</code> maydonisiz qaytarish, javobni serverda tekshirish va faqat test yakunlanganda natija hamda izohlarni ochish</span></li><li class=""><span class="box"></span><span>Rasmiy imtihon simulyatorini qurish (<code>exam_settings</code> jadvalidagi savol soni, vaqt limiti va o'tish chegarasi asosida vaqt hisoblagichi bilan)</span></li><li class=""><span class="box"></span><span>Erkin imtihon rejimini qurish: foydalanuvchi savollar soni, vaqt, kategoriya va qiyinlik darajasini o'zi tanlab test boshlaydi</span></li><li class=""><span class="box"></span><span>Holatlar zanjiri va uzilish qoidasini amalga oshirish: o'rganishda oxirgi holatdan davom etish; imtihonda vaqt tugaguncha qaytsa davom etish, vaqt o'tsa yakunlash; chala bekor qilinsa <code>tugallanmagan</code> deb yozish (umumiy foizga ta'sir qilmasin)</span></li><li class=""><span class="box"></span><span>&quot;Xatolar ustida ishlash&quot; oqimini va savol tagidagi &quot;Xato haqida xabar berish&quot; (<code>question_reports</code>) formasini qo'shish</span></li><li class=""><span class="box"></span><span>Chegaraviy holatlarni tekshirish: bo'sh kategoriya, xato savollar yo'qligi, tarmoq uzilishi va vaqt nolga tushishi</span></li></ul>
+      </details>
+      <details class="sprint kutmoqda">
+        <summary>
+          <div class="sp-top">
+            <span class="sp-nom">SPRINT 5 — admin</span>
+            <span class="pill kutmoqda">Kutmoqda</span>
+          </div>
+          <p class="sp-maqsad">Admin kod yozmasdan savollar bazasini to'ldira, Excel/CSV orqali import qila, rasmiy imtihon limitlarini sozlay va foydalanuvchi shikoyatlarini tuzata olsin.</p>
+          <div class="bar"><div class="fill" style="width:0%"></div></div>
+          <p class="sp-son">0 / 5 task · 0%</p>
+        </summary>
+        <ul class="tasks"><li class=""><span class="box"></span><span>Admin panel skeleti va himoyalangan navigatsiyani qurish (savollar, kategoriyalar, import, shikoyatlar, imtihon sozlamalari, umumiy statistika)</span></li><li class=""><span class="box"></span><span>Savollar va kategoriyalar CRUD sahifasini qurish: qo'lda savol qo'shish/tahrirlash/o'chirish, UZ lotin va RU matnlari, rasm yuklash (Supabase Storage), javob variantlari va YHQ izohi</span></li><li class=""><span class="box"></span><span>Excel/CSV ommaviy import sahifasini qurish: faylni o'qish, importdan oldin tekshirish (bo'sh maydon, takroriy savol) va tasdiqlangach bazaga yozish</span></li><li class=""><span class="box"></span><span>Foydalanuvchi shikoyatlari (<code>question_reports</code>) ro'yxatini qurish: shikoyatni ochish, bog'langan savolni darhol tahrirlash va shikoyat holatini &quot;hal qilindi&quot;ga o'tkazish</span></li><li class=""><span class="box"></span><span>Rasmiy imtihon sozlamalari (<code>exam_settings</code>) sahifasi va qisqa real statistika kartalarini (jami savollar, foydalanuvchilar, bugungi testlar, ochiq shikoyatlar) qo'shish</span></li></ul>
+      </details>
+      <details class="sprint kutmoqda">
+        <summary>
+          <div class="sp-top">
+            <span class="sp-nom">SPRINT 6 — ishga-tushirish</span>
+            <span class="pill kutmoqda">Kutmoqda</span>
+          </div>
+          <p class="sp-maqsad">Platformani Vercel'da ishga tushirish, xavfsizlik va mobil moslashuvni tekshirish, dastlabki YHQ savollar bazasini yuklash va birinchi sinov foydalanuvchilarini qabul qilish.</p>
+          <div class="bar"><div class="fill" style="width:0%"></div></div>
+          <p class="sp-son">0 / 5 task · 0%</p>
+        </summary>
+        <ul class="tasks"><li class=""><span class="box"></span><span>Dastlabki YHQ savollar bazasini (ochiq rasmiy qoidalar asosida, kamida asosiy mavzular va yo'l belgilari bo'yicha izohlari bilan) bazaga yuklash va tekshirish</span></li><li class=""><span class="box"></span><span>Mobil, planshet va kompyuter ekranlarida barcha sahifalarni tekshirish, o'quv simulyatori ekani haqidagi eslatmani (disclaimer) joylashtirish</span></li><li class=""><span class="box"></span><span>Xavfsizlik va RLS yakuniy tekshiruvini o'tkazish: env kalitlar, Google OAuth production URL, imtihon javob kalitlari himoyasi va admin huquqlari</span></li><li class=""><span class="box"></span><span>Loyihani GitHub'dan Vercel'ga ulab deploy qilish va production muhitida to'liq oqimni (mehmon -&gt; ro'yxatdan o'tish -&gt; imtihon -&gt; xatolar -&gt; admin) sinovdan o'tkazish</span></li><li class=""><span class="box"></span><span>Supabase ma'lumotlar bazasi zaxira nusxa (backup/eksport) tartibini va birinchi sinov foydalanuvchilaridan fikr yig'ish kanalini sozlash</span></li></ul>
+      </details></div>
+  <section class="panel"><h2>Keyingi qadam</h2><p>Keyingi: <code>/continue</code> orqali S1'ni <code>DESIGN.md</code> va Stitch maketi asosida boshlash. Avval React + Vite + Tailwind CSS skeletini yaratib, Supabase klientini <code>.env</code> orqali ulang. Keyin minimal jadvallar va 4 ta namunaviy YHQ savolini seed qilib, bosh sahifa hamda test ekranini quring.</p></section>
+  <section class="panel"><h2>Oxirgi hisobotlar</h2><ul class="log"><li><span class="log-s">S1</span>2026-12-23: dizayn bosqichi yakunlandi — &quot;Iliq Akademiya&quot; dizayn tizimi (yorug'/tungi rejim) va Stitch'da 10 ta ekran maketi tayyorlandi (dizayn-tz.md, DESIGN.md, .projectbuilder/maket-brif.md)</li></ul></section>
+
+  <footer>Bu sahifa sprints/ fayllaridan avtomatik yasaladi — qo'lda tahrirlamang. projectbuilder plugin</footer>
+</main>
+</body>
+</html>
