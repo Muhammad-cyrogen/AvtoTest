@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" width="640" height="300">
+  <rect x="0" y="0" width="640" height="300" rx="16" fill="#F4F3EE"/>
+  <rect x="313" y="246" width="14" height="40" rx="4" fill="#94A3B8"/>
+  <!-- 4.3 Aylanma harakat ko'k doira -->
+  <circle cx="320" cy="148" r="112" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="8"/>
+  <circle cx="320" cy="148" r="116" fill="none" stroke="#1E40AF" stroke-width="3"/>
+  <!-- 3 ta oq aylana strelka (soat miliga teskari) -->
+  <g stroke="#FFFFFF" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <!-- Yuqori-chap yoy -->
+    <path d="M312 84 A64 64 0 0 0 258 134"/>
+    <!-- Pastki yoy -->
+    <path d="M270 186 A64 64 0 0 0 356 202"/>
+    <!-- O'ng yoy -->
+    <path d="M380 158 A64 64 0 0 0 344 92"/>
+  </g>
+  <!-- Strelka uchlari -->
+  <polygon points="256,154 242,126 274,132" fill="#FFFFFF"/>
+  <polygon points="376,196 346,216 348,184" fill="#FFFFFF"/>
+  <polygon points="326,80 356,82 342,108" fill="#FFFFFF"/>
+  <rect x="20" y="20" width="64" height="28" rx="8" fill="#FFFFFF" stroke="#D5D2C8" stroke-width="1.5"/>
+  <text x="52" y="39" text-anchor="middle" fill="#475467" font-size="13" font-weight="700" font-family="system-ui, -apple-system, sans-serif">4.3</text>
+</svg>

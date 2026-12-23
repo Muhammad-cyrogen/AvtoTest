@@ -1,3 +1,4 @@
+import { useScript } from '../context/ScriptContext';
 import type { ThemeMode } from '../hooks/useTheme';
 
 interface CrossroadsIllustrationProps {
@@ -5,6 +6,7 @@ interface CrossroadsIllustrationProps {
 }
 
 export function CrossroadsIllustration({ theme }: CrossroadsIllustrationProps) {
+  const { t } = useScript();
   const isDark = theme === 'dark';
   const canvasBg = isDark ? '#141B26' : '#F6F5F0';
   const grassBg = isDark ? '#1A2D24' : '#E5F0E3';
@@ -153,7 +155,7 @@ export function CrossroadsIllustration({ theme }: CrossroadsIllustrationProps) {
             fontWeight="600"
             fontFamily="Inter, sans-serif"
           >
-            Ko&apos;k avtomobil
+            {t("Ko'k avtomobil")}
           </text>
         </g>
 
@@ -177,7 +179,7 @@ export function CrossroadsIllustration({ theme }: CrossroadsIllustrationProps) {
             fontWeight="600"
             fontFamily="Inter, sans-serif"
           >
-            Oq avtomobil
+            {t('Oq avtomobil')}
           </text>
         </g>
       </svg>

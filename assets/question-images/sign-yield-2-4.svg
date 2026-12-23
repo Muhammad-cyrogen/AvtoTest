@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" width="640" height="300">
+  <rect x="0" y="0" width="640" height="300" rx="16" fill="#F4F3EE"/>
+  <!-- Ustun -->
+  <rect x="313" y="230" width="14" height="56" rx="4" fill="#94A3B8"/>
+  <!-- 2.4 Yo'l bering teskari uchburchak -->
+  <polygon points="200,52 440,52 320,256" fill="#FFFFFF" stroke="#DC2626" stroke-width="24" stroke-linejoin="round"/>
+  <polygon points="200,52 440,52 320,256" fill="none" stroke="#991B1B" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Kod yorlig'i -->
+  <rect x="20" y="20" width="64" height="28" rx="8" fill="#FFFFFF" stroke="#D5D2C8" stroke-width="1.5"/>
+  <text x="52" y="39" text-anchor="middle" fill="#475467" font-size="13" font-weight="700" font-family="system-ui, -apple-system, sans-serif">2.4</text>
+</svg>

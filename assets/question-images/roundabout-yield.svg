@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" width="640" height="300">
+  <rect x="0" y="0" width="640" height="300" rx="16" fill="#F4F3EE"/>
+  <!-- Yashil fon -->
+  <rect x="20" y="16" width="600" height="268" rx="14" fill="#E1EFE0"/>
+  <!-- Kiruvchi yo'llar -->
+  <rect x="284" y="0" width="72" height="300" fill="#3C4656"/>
+  <rect x="0" y="114" width="640" height="72" fill="#3C4656"/>
+  <!-- Aylanma yo'l -->
+  <circle cx="320" cy="150" r="102" fill="#3C4656"/>
+  <circle cx="320" cy="150" r="76" fill="none" stroke="#E2E8F0" stroke-width="2.5" stroke-dasharray="10 8"/>
+  <circle cx="320" cy="150" r="48" fill="#9CC89B" stroke="#FFFFFF" stroke-width="3"/>
+  <!-- 4.3 Aylanma belgisi markazda -->
+  <circle cx="320" cy="150" r="24" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="2.5"/>
+  <path d="M320 135 A15 15 0 0 0 306 149" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  <path d="M302 146 L306 152 L311 146" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M308 158 A15 15 0 0 0 330 161" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  <path d="M326 165 L332 161 L327 156" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M334 150 A15 15 0 0 0 323 136" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  <path d="M327 132 L321 135 L326 140" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Aylanada ketayotgan ko'k mashina -->
+  <g transform="translate(245, 198) rotate(32)">
+    <rect x="0" y="0" width="52" height="28" rx="7" fill="#1D4ED8" stroke="#93C5FD" stroke-width="2"/>
+    <rect x="30" y="4" width="12" height="20" rx="3" fill="#BFDBFE"/>
+  </g>
+  <path d="M294 228 Q314 233 332 228" fill="none" stroke="#60A5FA" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M326 224 L334 228 L328 234" fill="none" stroke="#60A5FA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Kirib kelayotgan oq mashina -->
+  <g transform="translate(324, 244)">
+    <rect x="0" y="0" width="28" height="48" rx="7" fill="#FFFFFF" stroke="#182230" stroke-width="2"/>
+    <rect x="4" y="8" width="20" height="12" rx="3" fill="#CBD5E1"/>
+  </g>
+  <!-- 2.4 Yo'l bering kichik belgisi -->
+  <g transform="translate(364, 236)">
+    <polygon points="16,28 2,4 30,4" fill="#FFFFFF" stroke="#DC2626" stroke-width="4" stroke-linejoin="round"/>
+  </g>
+  <!-- Yorliqlar -->
+  <g transform="translate(54, 212)">
+    <rect x="0" y="0" width="174" height="28" rx="8" fill="#FFFFFF" stroke="#D5D2C8" stroke-width="1.5"/>
+    <text x="87" y="18" text-anchor="middle" fill="#182230" font-size="12" font-weight="700" font-family="system-ui, -apple-system, sans-serif">Aylanadagi avtomobil</text>
+  </g>
+  <g transform="translate(414, 246)">
+    <rect x="0" y="0" width="176" height="28" rx="8" fill="#FFFFFF" stroke="#D5D2C8" stroke-width="1.5"/>
+    <text x="88" y="18" text-anchor="middle" fill="#182230" font-size="12" font-weight="700" font-family="system-ui, -apple-system, sans-serif">Kirayotgan avtomobil</text>
+  </g>
+</svg>

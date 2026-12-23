@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" width="640" height="300">
+  <rect x="0" y="0" width="640" height="300" rx="16" fill="#F4F3EE"/>
+  <!-- Orqa fon doira -->
+  <circle cx="320" cy="150" r="118" fill="#E8EEF8" stroke="#CBD5E1" stroke-width="2"/>
+  <!-- Yo'l chizig'i -->
+  <rect x="150" y="246" width="340" height="14" rx="7" fill="#CBD5E1"/>
+  <!-- Tartibga soluvchi (YPX xodimi) -->
+  <!-- Bosh va furajka -->
+  <circle cx="320" cy="108" r="18" fill="#F5CFA0" stroke="#182230" stroke-width="2"/>
+  <path d="M300 98 Q320 84 340 98 L337 104 L303 104 Z" fill="#1E3A8A" stroke="#182230" stroke-width="1.8"/>
+  <rect x="303" y="100" width="34" height="5" rx="2" fill="#FBBF24"/>
+  <!-- Tana (forma) -->
+  <rect x="294" y="128" width="52" height="68" rx="12" fill="#1E3A8A" stroke="#182230" stroke-width="2"/>
+  <!-- Yansituvchi jilet chiziqlari -->
+  <rect x="296" y="144" width="48" height="10" fill="#A3E635"/>
+  <rect x="296" y="162" width="48" height="10" fill="#A3E635"/>
+  <rect x="314" y="128" width="12" height="68" fill="#A3E635" opacity="0.85"/>
+  <!-- Oyoqlar -->
+  <rect x="300" y="196" width="16" height="50" rx="6" fill="#1E293B"/>
+  <rect x="324" y="196" width="16" height="50" rx="6" fill="#1E293B"/>
+  <!-- Chap qo'l pastda -->
+  <path d="M294 138 L278 182" stroke="#1E3A8A" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="277" cy="186" r="7" fill="#F5CFA0" stroke="#182230" stroke-width="1.5"/>
+  <!-- O'ng qo'l yuqoriga ko'tarilgan -->
+  <path d="M346 138 L360 92" stroke="#1E3A8A" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="361" cy="87" r="7" fill="#F5CFA0" stroke="#182230" stroke-width="1.5"/>
+  <!-- Jezl (oq-qora tayoqcha) -->
+  <g transform="translate(357, 30)">
+    <rect x="0" y="0" width="9" height="54" rx="4" fill="#FFFFFF" stroke="#182230" stroke-width="1.8"/>
+    <rect x="1" y="6" width="7" height="10" fill="#182230"/>
+    <rect x="1" y="24" width="7" height="10" fill="#182230"/>
+    <rect x="1" y="42" width="7" height="10" fill="#182230"/>
+  </g>
+  <!-- Diqqat to'lqinlari -->
+  <path d="M376 42 Q386 50 376 58" fill="none" stroke="#B45309" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M385 36 Q398 50 385 64" fill="none" stroke="#B45309" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Yorliq -->
+  <g transform="translate(186, 266)">
+    <rect x="0" y="0" width="268" height="24" rx="8" fill="#FFFFFF" stroke="#D5D2C8" stroke-width="1.5"/>
+    <text x="134" y="16" text-anchor="middle" fill="#182230" font-size="12" font-weight="700" font-family="system-ui, -apple-system, sans-serif">Tartibga soluvchi qo'lini yuqoriga ko'targan</text>
+  </g>
+</svg>

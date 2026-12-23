@@ -1,31 +1,98 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  Bookmark,
   CheckCircle2,
+  Clock,
   Database,
   Home,
   Lightbulb,
+  Loader2,
   RotateCcw,
+  Target,
   XCircle,
 } from 'lucide-react';
+import { QuestionImage } from '../components/QuestionImage';
+import { useScript } from '../context/ScriptContext';
+import type { ThemeMode } from '../hooks/useTheme';
+import { fetchSavedQuestionIds, toggleSavedQuestion } from '../services/savedService';
 import type { QuizResultData } from '../types/quiz';
 
 interface ResultPageProps {
   result: QuizResultData;
+  theme: ThemeMode;
   onRetry: () => void;
+  onPracticeMistakes: (wrongQuestionIds: string[]) => void;
   onGoHome: () => void;
+  onSavedChange: () => void;
 }
 
-export function ResultPage({ result, onRetry, onGoHome }: ResultPageProps) {
+function formatDuration(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+export function ResultPage({
+  result,
+  theme,
+  onRetry,
+  onPracticeMistakes,
+  onGoHome,
+  onSavedChange,
+}: ResultPageProps) {
+  const { t } = useScript();
   const [filter, setFilter] = useState<'all' | 'wrong'>('all');
-  const passed = result.percentage >= 75;
+  const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+  const [savingId, setSavingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    void fetchSavedQuestionIds()
+      .then((ids) => setSavedIds(new Set(ids)))
+      .catch(() => {
+        // ixtiyoriy
+      });
+  }, []);
+
+  const wrongQuestionIds = result.questions
+    .filter((q) => {
+      const selectedId = result.selectedOptionIds[q.id];
+      const selectedOption = q.question_options.find((o) => o.id === selectedId);
+      return !selectedOption?.is_correct;
+    })
+    .map((q) => q.id);
 
   const filteredQuestions = result.questions.filter((q) => {
     if (filter === 'all') return true;
-    const selectedId = result.selectedOptionIds[q.id];
-    const selectedOption = q.question_options.find((o) => o.id === selectedId);
-    return !selectedOption?.is_correct;
+    return wrongQuestionIds.includes(q.id);
   });
+
+  const handleToggleSave = async (questionId: string) => {
+    if (savingId === questionId) return;
+    const currentlySaved = savedIds.has(questionId);
+    setSavingId(questionId);
+
+    setSavedIds((prev) => {
+      const next = new Set(prev);
+      if (currentlySaved) next.delete(questionId);
+      else next.add(questionId);
+      return next;
+    });
+
+    try {
+      await toggleSavedQuestion(questionId, currentlySaved);
+      onSavedChange();
+    } catch {
+      setSavedIds((prev) => {
+        const next = new Set(prev);
+        if (currentlySaved) next.add(questionId);
+        else next.delete(questionId);
+        return next;
+      });
+    } finally {
+      setSavingId(null);
+    }
+  };
 
   return (
     <main className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
@@ -33,34 +100,54 @@ export function ResultPage({ result, onRetry, onGoHome }: ResultPageProps) {
       <section className="surface-card flex flex-col gap-5 rounded-2xl p-5 sm:p-7">
         <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
           <div className="flex flex-col gap-2.5">
-            <span
-              className="inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold"
-              style={
-                passed
-                  ? {
-                      backgroundColor: 'var(--muvaffaqiyat-fon)',
-                      color: 'var(--muvaffaqiyat)',
-                    }
-                  : {
-                      backgroundColor: 'var(--xato-fon)',
-                      color: 'var(--xato)',
-                    }
-              }
-            >
-              {passed ? (
-                <CheckCircle2 className="h-4 w-4" />
-              ) : (
-                <XCircle className="h-4 w-4" />
-              )}
-              {passed ? "Sinov testidan muvaffaqiyatli o'tdingiz!" : 'Yana bir bor mashq qiling'}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className="inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold"
+                style={
+                  result.passed
+                    ? {
+                        backgroundColor: 'var(--muvaffaqiyat-fon)',
+                        color: 'var(--muvaffaqiyat)',
+                      }
+                    : {
+                        backgroundColor: 'var(--xato-fon)',
+                        color: 'var(--xato)',
+                      }
+                }
+              >
+                {result.passed ? (
+                  <CheckCircle2 className="h-4 w-4" />
+                ) : (
+                  <XCircle className="h-4 w-4" />
+                )}
+                {result.passed
+                  ? t("Testdan muvaffaqiyatli o'tdingiz!")
+                  : t('Yana bir bor mashq qiling')}
+              </span>
+
+              <span
+                className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold tabular-nums"
+                style={{
+                  backgroundColor: 'var(--fon)',
+                  borderColor: 'var(--chegara)',
+                  color: 'var(--matn-ikkinchi)',
+                }}
+              >
+                <Clock className="h-3.5 w-3.5" />
+                {formatDuration(result.durationSeconds)}
+              </span>
+            </div>
 
             <h1 className="text-[28px] leading-tight font-extrabold tabular-nums sm:text-[32px]">
               {result.correctCount} / {result.totalQuestions} ({result.percentage}%)
             </h1>
 
             <p className="text-sm" style={{ color: 'var(--matn-ikkinchi)' }}>
-              Har bir savolning batafsil YHQ qoida izohi quyida keltirilgan.
+              {t(
+                `${result.config.title} · ${
+                  result.config.mode === 'learning' ? "O'rganish rejimi" : 'Imtihon rejimi'
+                }`
+              )}
             </p>
           </div>
 
@@ -80,7 +167,7 @@ export function ResultPage({ result, onRetry, onGoHome }: ResultPageProps) {
                 {result.correctCount}
               </div>
               <div className="text-xs font-semibold" style={{ color: 'var(--muvaffaqiyat)' }}>
-                To&apos;g&apos;ri javob
+                {t("To'g'ri javob")}
               </div>
             </div>
 
@@ -98,7 +185,7 @@ export function ResultPage({ result, onRetry, onGoHome }: ResultPageProps) {
                 {result.wrongCount}
               </div>
               <div className="text-xs font-semibold" style={{ color: 'var(--xato)' }}>
-                Noto&apos;g&apos;ri javob
+                {t("Noto'g'ri javob")}
               </div>
             </div>
           </div>
@@ -116,7 +203,7 @@ export function ResultPage({ result, onRetry, onGoHome }: ResultPageProps) {
           >
             <Database className="h-4 w-4 shrink-0" style={{ color: 'var(--muvaffaqiyat)' }} />
             <span>
-              Urinish Supabase bazasiga saqlandi
+              {t('Natija va javoblar Supabase bazasiga saqlandi')}
               {result.attemptId ? ` (ID: ${result.attemptId.slice(0, 8)}...)` : ''}.
             </span>
           </div>
@@ -131,30 +218,51 @@ export function ResultPage({ result, onRetry, onGoHome }: ResultPageProps) {
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--xato)' }} />
             <div>
               <span className="font-semibold" style={{ color: 'var(--xato)' }}>
-                Bazaga saqlanmadi:{' '}
+                {t('Bazaga saqlanmadi:')}{' '}
               </span>
-              <span>{result.saveError ?? "Noma'lum xato."}</span>
+              <span>{t(result.saveError ?? "Noma'lum xato.")}</span>
             </div>
           </div>
         )}
 
-        {/* Asosiy tugmalar */}
+        {/* Asosiy tugmalar (DESIGN.md: bitta asosiy amal) */}
         <div className="flex flex-col gap-3 sm:flex-row">
-          <button
-            type="button"
-            onClick={onRetry}
-            className="btn-primary inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl px-6 text-base font-semibold"
-          >
-            <RotateCcw className="h-4 w-4" />
-            Qayta urinish
-          </button>
+          {wrongQuestionIds.length > 0 ? (
+            <>
+              <button
+                type="button"
+                onClick={() => onPracticeMistakes(wrongQuestionIds)}
+                className="btn-primary inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl px-6 text-base font-semibold"
+              >
+                <Target className="h-4 w-4" />
+                {t(`Xatolar ustida ishlash (${wrongQuestionIds.length})`)}
+              </button>
+              <button
+                type="button"
+                onClick={onRetry}
+                className="btn-secondary inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold"
+              >
+                <RotateCcw className="h-4 w-4" />
+                {t('Qayta urinish')}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="btn-primary inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl px-6 text-base font-semibold"
+            >
+              <RotateCcw className="h-4 w-4" />
+              {t('Qayta urinish')}
+            </button>
+          )}
           <button
             type="button"
             onClick={onGoHome}
             className="btn-secondary inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold"
           >
             <Home className="h-4 w-4" />
-            Bosh sahifaga
+            {t('Bosh sahifaga')}
           </button>
         </div>
       </section>
@@ -180,7 +288,7 @@ export function ResultPage({ result, onRetry, onGoHome }: ResultPageProps) {
                   }
             }
           >
-            Barchasi ({result.totalQuestions})
+            {t(`Barchasi (${result.totalQuestions})`)}
           </button>
           <button
             type="button"
@@ -200,12 +308,12 @@ export function ResultPage({ result, onRetry, onGoHome }: ResultPageProps) {
                   }
             }
           >
-            Faqat xatolar ({result.wrongCount})
+            {t(`Faqat xatolar (${result.wrongCount})`)}
           </button>
         </div>
 
         <span className="text-xs font-medium" style={{ color: 'var(--matn-ikkinchi)' }}>
-          Har bir savol uchun YHQ izohi keltirilgan
+          {t('Har bir savol uchun YHQ izohi keltirilgan')}
         </span>
       </div>
 
@@ -213,18 +321,21 @@ export function ResultPage({ result, onRetry, onGoHome }: ResultPageProps) {
       {filteredQuestions.length === 0 ? (
         <div className="surface-card flex flex-col items-center gap-2 rounded-2xl p-8 text-center">
           <CheckCircle2 className="h-8 w-8" style={{ color: 'var(--muvaffaqiyat)' }} />
-          <h2 className="text-lg font-bold">Xato qilingan savollar yo&apos;q — ajoyib natija!</h2>
+          <h2 className="text-lg font-bold">
+            {t("Xato qilingan savollar yo'q — ajoyib natija!")}
+          </h2>
           <p className="text-sm" style={{ color: 'var(--matn-ikkinchi)' }}>
-            Barcha savollarning YHQ izohini ko&apos;rish uchun &ldquo;Barchasi&rdquo; bo&apos;limiga o&apos;ting.
+            {t('Barcha savollarning YHQ izohini ko\'rish uchun "Barchasi" bo\'limiga o\'ting.')}
           </p>
         </div>
       ) : (
         <section className="flex flex-col gap-4">
-          {filteredQuestions.map((question) => {
+          {filteredQuestions.map((question, idx) => {
             const selectedId = result.selectedOptionIds[question.id];
             const selectedOption = question.question_options.find((o) => o.id === selectedId);
             const correctOption = question.question_options.find((o) => o.is_correct);
             const isCorrect = Boolean(selectedOption?.is_correct);
+            const isSaved = savedIds.has(question.id);
 
             return (
               <article
@@ -236,15 +347,53 @@ export function ResultPage({ result, onRetry, onGoHome }: ResultPageProps) {
                     className="text-xs font-bold tracking-wide uppercase"
                     style={{ color: isCorrect ? 'var(--muvaffaqiyat)' : 'var(--xato)' }}
                   >
-                    {question.order_index}-savol ·{' '}
-                    {isCorrect ? "To'g'ri javob" : "Noto'g'ri javob"}
+                    {t(
+                      `${idx + 1}-savol · ${isCorrect ? "To'g'ri javob" : "Noto'g'ri javob"} · ${question.topic_title}`
+                    )}
                   </span>
-                  <span className="text-xs font-medium" style={{ color: 'var(--matn-ikkinchi)' }}>
-                    {question.topic_title}
-                  </span>
+
+                  <button
+                    type="button"
+                    disabled={savingId === question.id}
+                    onClick={() => void handleToggleSave(question.id)}
+                    className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors"
+                    style={
+                      isSaved
+                        ? {
+                            backgroundColor: 'var(--urgu-fon)',
+                            borderColor: 'var(--urgu-chegara)',
+                            color: 'var(--urgu)',
+                          }
+                        : {
+                            backgroundColor: 'var(--fon)',
+                            borderColor: 'var(--chegara)',
+                            color: 'var(--matn-ikkinchi)',
+                          }
+                    }
+                  >
+                    {savingId === question.id ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Bookmark
+                        className="h-3.5 w-3.5"
+                        fill={isSaved ? 'currentColor' : 'none'}
+                      />
+                    )}
+                    <span>{isSaved ? t('Saqlangan') : t('Saqlash')}</span>
+                  </button>
                 </div>
 
-                <h2 className="text-lg leading-snug font-bold">{question.question_text}</h2>
+                <h2 className="text-lg leading-snug font-bold">{t(question.question_text)}</h2>
+
+                {(question.image_url || question.illustration_key) && (
+                  <QuestionImage
+                    imageUrl={question.image_url}
+                    illustrationKey={question.illustration_key}
+                    alt={t(question.topic_title)}
+                    theme={theme}
+                    fallbackLabel={t("Rasmni yuklab bo'lmadi")}
+                  />
+                )}
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div
@@ -265,12 +414,12 @@ export function ResultPage({ result, onRetry, onGoHome }: ResultPageProps) {
                       className="text-xs font-semibold"
                       style={{ color: isCorrect ? 'var(--muvaffaqiyat)' : 'var(--xato)' }}
                     >
-                      Sizning javobingiz
+                      {t('Sizning javobingiz')}
                     </div>
                     <div className="mt-1 text-sm font-semibold">
                       {selectedOption
-                        ? `${selectedOption.option_label}. ${selectedOption.option_text}`
-                        : 'Javob tanlanmagan'}
+                        ? `${selectedOption.option_label}. ${t(selectedOption.option_text)}`
+                        : t('Javob tanlanmagan')}
                     </div>
                   </div>
 
@@ -282,11 +431,11 @@ export function ResultPage({ result, onRetry, onGoHome }: ResultPageProps) {
                     }}
                   >
                     <div className="text-xs font-semibold" style={{ color: 'var(--muvaffaqiyat)' }}>
-                      To&apos;g&apos;ri javob
+                      {t("To'g'ri javob")}
                     </div>
                     <div className="mt-1 text-sm font-semibold">
                       {correctOption
-                        ? `${correctOption.option_label}. ${correctOption.option_text}`
+                        ? `${correctOption.option_label}. ${t(correctOption.option_text)}`
                         : '—'}
                     </div>
                   </div>
@@ -306,16 +455,16 @@ export function ResultPage({ result, onRetry, onGoHome }: ResultPageProps) {
                     style={{ color: 'var(--urgu)' }}
                   >
                     <Lightbulb className="h-4 w-4 shrink-0" />
-                    <span>Nega aynan bu javob to&apos;g&apos;ri?</span>
+                    <span>{t("Nega aynan bu javob to'g'ri?")}</span>
                   </div>
                   <p className="mt-1.5 text-sm leading-relaxed sm:text-[15px]">
-                    {question.explanation_text}
+                    {t(question.explanation_text)}
                   </p>
                   <p
                     className="mt-2 text-xs font-medium"
                     style={{ color: 'var(--matn-ikkinchi)' }}
                   >
-                    Manba: {question.rule_reference}
+                    {t(`Manba: ${question.rule_reference}`)}
                   </p>
                 </div>
               </article>
