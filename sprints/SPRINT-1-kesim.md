@@ -6,10 +6,10 @@
 
 ## Tasklar
 
-- [ ] React + Vite (TypeScript) va Tailwind CSS loyiha skeletini yaratish, Supabase klientini `.env` orqali ulash va lokal ishga tushirish
-- [ ] Supabase PostgreSQL'da minimal jadvallar (`questions`, `question_options`, `test_attempts`) va 4 ta namunaviy YHQ savolini (izohlari bilan) seed qilish
-- [ ] Bosh sahifa va test yechish ekranini qurish (savol matni, 3–4 ta javob varianti, oldingi/keyingi tugma, yakunlash) — `DESIGN.md` mavjud bo'lsa rang va komponentlarni shundan olish
-- [ ] Tanlangan javoblarni Supabase'dagi `test_attempts` jadvaliga saqlash va yakuniy natija ekranida to'g'ri/noto'g'ri soni hamda har savolning YHQ izohini ko'rsatish
+- [x] React + Vite (TypeScript) va Tailwind CSS loyiha skeletini yaratish, Supabase klientini `.env` orqali ulash va lokal ishga tushirish
+- [x] Supabase PostgreSQL'da minimal jadvallar (`questions`, `question_options`, `test_attempts`) va 4 ta namunaviy YHQ savolini (izohlari bilan) seed qilish
+- [x] Bosh sahifa va test yechish ekranini qurish (savol matni, 3–4 ta javob varianti, oldingi/keyingi tugma, yakunlash) — `DESIGN.md` mavjud bo'lsa rang va komponentlarni shundan olish
+- [x] Tanlangan javoblarni Supabase'dagi `test_attempts` jadvaliga saqlash va yakuniy natija ekranida to'g'ri/noto'g'ri soni hamda har savolning YHQ izohini ko'rsatish
 
 ## Qabul mezoni
 
@@ -21,11 +21,13 @@
 
 - 2026-12-23: dizayn bosqichi yakunlandi — "Iliq Akademiya" dizayn tizimi (yorug'/tungi rejim) va Stitch'da 10 ta ekran maketi tayyorlandi (dizayn-tz.md, DESIGN.md, .projectbuilder/maket-brif.md)
 - 2026-12-23: S1 frontend skeleti, DESIGN.md asosida Bosh sahifa/Test/Natija ekranlari, Supabase klienti va 001_sprint1_kesim.sql migratsiyasi yozilib build tekshirildi (src/, supabase/migrations/001_sprint1_kesim.sql)
+- 2026-12-23: S1 yakunlandi — Supabase loyihasi (bxonivpebmznnhavhehs) sozlandi, 4 ta savol seed qilindi, .env ulandi va jonli brauzerda barcha qabul mezonlari tasdiqlandi (src/, supabase/migrations/001_sprint1_kesim.sql)
 
 ## Handoff
 
-Keyingi: `.env` ga Supabase URL va anon key kiritib, `supabase/migrations/001_sprint1_kesim.sql` skriptini Supabase PostgreSQL'da ishga tushirish.
-Keyin `npm run dev` orqali 4 ta YHQ savoli yuklanishi, `test_attempts` ga yozilishi va natija ekranida izohlar chiqishini jonli tekshirib S1 tasklarini yopish.
+Keyingi: SPRINT 2 — xotira (`sprints/SPRINT-2-xotira.md`) ni boshlash.
+Supabase'da qolgan jadvallar (`categories`, `attempt_answers`, `saved_questions`, `question_reports`, `exam_settings`, `profiles`) va Storage bucket qo'shiladi.
+Eslatma: `DECISIONS.md` qaroriga ko'ra v1'da faqat `UZ Lat <-> UZ Kir` transliteratsiya qilinadi (`RU` v2'ga o'tkazilgan).
 
 ---
 

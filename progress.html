@@ -13,7 +13,7 @@
   h1{font-size:34px;line-height:1.15;margin:0}
   .holat{color:var(--soft);margin:8px 0 0;font-size:18px}
   .hero{display:flex;gap:32px;align-items:center;margin:32px 0;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px}
-  .ring{flex:none;width:132px;height:132px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--accent) 0deg,var(--line) 0)}
+  .ring{flex:none;width:132px;height:132px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--accent) 46.800000000000004deg,var(--line) 0)}
   .ring div{width:104px;height:104px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:30px;font-weight:800}
   .hero-son{font-size:20px;margin:0}
   .hero-son b{font-size:28px}
@@ -55,35 +55,35 @@
 <main>
   <p class="eyebrow">Loyiha progressi</p>
   <h1>Avto Akademiya</h1>
-  <p class="holat">Hozir: SPRINT 1 — kesim</p>
+  <p class="holat">Hozir: SPRINT 2 — xotira</p>
 
   <div class="hero">
-    <div class="ring" role="img" aria-label="0 foiz bajarildi"><div>0%</div></div>
+    <div class="ring" role="img" aria-label="13 foiz bajarildi"><div>13%</div></div>
     <div>
-      <p class="hero-son"><b>0</b> / 30 task bajarildi</p>
-      <p class="kichik">0 / 6 sprint yakunlangan</p>
+      <p class="hero-son"><b>4</b> / 30 task bajarildi</p>
+      <p class="kichik">1 / 6 sprint yakunlangan</p>
     </div>
   </div>
 
   <h2>Sprintlar</h2>
   <div class="grid">
-      <details class="sprint joriy" open>
+      <details class="sprint tugadi">
         <summary>
           <div class="sp-top">
             <span class="sp-nom">SPRINT 1 — kesim</span>
-            <span class="pill joriy">Hozirgi</span>
+            <span class="pill tugadi">Tugadi</span>
           </div>
           <p class="sp-maqsad">Motor amalni (test yechish) boshidan oxirigacha bitta vertikal kesimda ishlatib ko'rish — savol ko'rsatish, javob yuborish, Supabase'ga saqlash va natija hamda qoida izohini chiqarish.</p>
-          <div class="bar"><div class="fill" style="width:0%"></div></div>
-          <p class="sp-son">0 / 4 task · 0%</p>
+          <div class="bar"><div class="fill" style="width:100%"></div></div>
+          <p class="sp-son">4 / 4 task · 100%</p>
         </summary>
-        <ul class="tasks"><li class=""><span class="box"></span><span>React + Vite (TypeScript) va Tailwind CSS loyiha skeletini yaratish, Supabase klientini <code>.env</code> orqali ulash va lokal ishga tushirish</span></li><li class=""><span class="box"></span><span>Supabase PostgreSQL'da minimal jadvallar (<code>questions</code>, <code>question_options</code>, <code>test_attempts</code>) va 4 ta namunaviy YHQ savolini (izohlari bilan) seed qilish</span></li><li class=""><span class="box"></span><span>Bosh sahifa va test yechish ekranini qurish (savol matni, 3–4 ta javob varianti, oldingi/keyingi tugma, yakunlash) — <code>DESIGN.md</code> mavjud bo'lsa rang va komponentlarni shundan olish</span></li><li class=""><span class="box"></span><span>Tanlangan javoblarni Supabase'dagi <code>test_attempts</code> jadvaliga saqlash va yakuniy natija ekranida to'g'ri/noto'g'ri soni hamda har savolning YHQ izohini ko'rsatish</span></li></ul>
+        <ul class="tasks"><li class="ok"><span class="box">✓</span><span>React + Vite (TypeScript) va Tailwind CSS loyiha skeletini yaratish, Supabase klientini <code>.env</code> orqali ulash va lokal ishga tushirish</span></li><li class="ok"><span class="box">✓</span><span>Supabase PostgreSQL'da minimal jadvallar (<code>questions</code>, <code>question_options</code>, <code>test_attempts</code>) va 4 ta namunaviy YHQ savolini (izohlari bilan) seed qilish</span></li><li class="ok"><span class="box">✓</span><span>Bosh sahifa va test yechish ekranini qurish (savol matni, 3–4 ta javob varianti, oldingi/keyingi tugma, yakunlash) — <code>DESIGN.md</code> mavjud bo'lsa rang va komponentlarni shundan olish</span></li><li class="ok"><span class="box">✓</span><span>Tanlangan javoblarni Supabase'dagi <code>test_attempts</code> jadvaliga saqlash va yakuniy natija ekranida to'g'ri/noto'g'ri soni hamda har savolning YHQ izohini ko'rsatish</span></li></ul>
       </details>
-      <details class="sprint kutmoqda">
+      <details class="sprint joriy" open>
         <summary>
           <div class="sp-top">
             <span class="sp-nom">SPRINT 2 — xotira</span>
-            <span class="pill kutmoqda">Kutmoqda</span>
+            <span class="pill joriy">Hozirgi</span>
           </div>
           <p class="sp-maqsad">Ma'lumot modelini PRD'dagi to'liq tarkibga kengaytirish, savol rasmlarini Supabase Storage'ga ulash, 3 til va barcha v1 test turlarini ishga tushirish.</p>
           <div class="bar"><div class="fill" style="width:0%"></div></div>
@@ -139,8 +139,8 @@
         </summary>
         <ul class="tasks"><li class=""><span class="box"></span><span>Dastlabki YHQ savollar bazasini (ochiq rasmiy qoidalar asosida, kamida asosiy mavzular va yo'l belgilari bo'yicha izohlari bilan) bazaga yuklash va tekshirish</span></li><li class=""><span class="box"></span><span>Mobil, planshet va kompyuter ekranlarida barcha sahifalarni tekshirish, o'quv simulyatori ekani haqidagi eslatmani (disclaimer) joylashtirish</span></li><li class=""><span class="box"></span><span>Xavfsizlik va RLS yakuniy tekshiruvini o'tkazish: env kalitlar, Google OAuth production URL, imtihon javob kalitlari himoyasi va admin huquqlari</span></li><li class=""><span class="box"></span><span>Loyihani GitHub'dan Vercel'ga ulab deploy qilish va production muhitida to'liq oqimni (mehmon -&gt; ro'yxatdan o'tish -&gt; imtihon -&gt; xatolar -&gt; admin) sinovdan o'tkazish</span></li><li class=""><span class="box"></span><span>Supabase ma'lumotlar bazasi zaxira nusxa (backup/eksport) tartibini va birinchi sinov foydalanuvchilaridan fikr yig'ish kanalini sozlash</span></li></ul>
       </details></div>
-  <section class="panel"><h2>Keyingi qadam</h2><p>Keyingi: <code>.env</code> ga Supabase URL va anon key kiritib, <code>supabase/migrations/001_sprint1_kesim.sql</code> skriptini Supabase PostgreSQL'da ishga tushirish. Keyin <code>npm run dev</code> orqali 4 ta YHQ savoli yuklanishi, <code>test_attempts</code> ga yozilishi va natija ekranida izohlar chiqishini jonli tekshirib S1 tasklarini yopish.</p></section>
-  <section class="panel"><h2>Oxirgi hisobotlar</h2><ul class="log"><li><span class="log-s">S1</span>2026-12-23: S1 frontend skeleti, DESIGN.md asosida Bosh sahifa/Test/Natija ekranlari, Supabase klienti va 001_sprint1_kesim.sql migratsiyasi yozilib build tekshirildi (src/, supabase/migrations/001_sprint1_kesim.sql)</li><li><span class="log-s">S1</span>2026-12-23: dizayn bosqichi yakunlandi — &quot;Iliq Akademiya&quot; dizayn tizimi (yorug'/tungi rejim) va Stitch'da 10 ta ekran maketi tayyorlandi (dizayn-tz.md, DESIGN.md, .projectbuilder/maket-brif.md)</li></ul></section>
+  
+  <section class="panel"><h2>Oxirgi hisobotlar</h2><ul class="log"><li><span class="log-s">S1</span>2026-12-23: S1 yakunlandi — Supabase loyihasi (bxonivpebmznnhavhehs) sozlandi, 4 ta savol seed qilindi, .env ulandi va jonli brauzerda barcha qabul mezonlari tasdiqlandi (src/, supabase/migrations/001_sprint1_kesim.sql)</li><li><span class="log-s">S1</span>2026-12-23: S1 frontend skeleti, DESIGN.md asosida Bosh sahifa/Test/Natija ekranlari, Supabase klienti va 001_sprint1_kesim.sql migratsiyasi yozilib build tekshirildi (src/, supabase/migrations/001_sprint1_kesim.sql)</li><li><span class="log-s">S1</span>2026-12-23: dizayn bosqichi yakunlandi — &quot;Iliq Akademiya&quot; dizayn tizimi (yorug'/tungi rejim) va Stitch'da 10 ta ekran maketi tayyorlandi (dizayn-tz.md, DESIGN.md, .projectbuilder/maket-brif.md)</li></ul></section>
 
   <footer>Bu sahifa sprints/ fayllaridan avtomatik yasaladi — qo'lda tahrirlamang. projectbuilder plugin</footer>
 </main>
