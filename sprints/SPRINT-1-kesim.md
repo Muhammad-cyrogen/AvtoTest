@@ -20,12 +20,12 @@
 ## Hisobot
 
 - 2026-12-23: dizayn bosqichi yakunlandi — "Iliq Akademiya" dizayn tizimi (yorug'/tungi rejim) va Stitch'da 10 ta ekran maketi tayyorlandi (dizayn-tz.md, DESIGN.md, .projectbuilder/maket-brif.md)
+- 2026-12-23: S1 frontend skeleti, DESIGN.md asosida Bosh sahifa/Test/Natija ekranlari, Supabase klienti va 001_sprint1_kesim.sql migratsiyasi yozilib build tekshirildi (src/, supabase/migrations/001_sprint1_kesim.sql)
 
 ## Handoff
 
-Keyingi: `/continue` orqali S1'ni `DESIGN.md` va Stitch maketi asosida boshlash.
-Avval React + Vite + Tailwind CSS skeletini yaratib, Supabase klientini `.env` orqali ulang.
-Keyin minimal jadvallar va 4 ta namunaviy YHQ savolini seed qilib, bosh sahifa hamda test ekranini quring.
+Keyingi: `.env` ga Supabase URL va anon key kiritib, `supabase/migrations/001_sprint1_kesim.sql` skriptini Supabase PostgreSQL'da ishga tushirish.
+Keyin `npm run dev` orqali 4 ta YHQ savoli yuklanishi, `test_attempts` ga yozilishi va natija ekranida izohlar chiqishini jonli tekshirib S1 tasklarini yopish.
 
 ---
 

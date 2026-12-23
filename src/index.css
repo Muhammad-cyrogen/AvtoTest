@@ -1,0 +1,124 @@
+@import "tailwindcss";
+
+/* DESIGN.md — Iliq Akademiya (Yorug' va Tungi tema tokenlari) */
+:root {
+  --fon: #FAFAF7;
+  --sirt: #FFFFFF;
+  --matn: #182230;
+  --matn-ikkinchi: #475467;
+  --asosiy: #1D4ED8;
+  --asosiy-hover: #1E40AF;
+  --asosiy-matn: #1D4ED8;
+  --asosiy-yumshoq: rgba(29, 78, 216, 0.08);
+  --urgu: #B45309;
+  --urgu-fon: #FEF3C7;
+  --urgu-chegara: rgba(180, 83, 9, 0.35);
+  --muvaffaqiyat: #15803D;
+  --muvaffaqiyat-fon: #DCFCE7;
+  --muvaffaqiyat-chegara: #15803D;
+  --xato: #B91C1C;
+  --xato-fon: #FEE2E2;
+  --xato-chegara: #B91C1C;
+  --chegara: #E4E2DA;
+  --skelet: #EFECE4;
+  --soya-karta: 0 1px 2px rgba(24, 34, 48, 0.05);
+  --soya-faol: 0 4px 12px rgba(24, 34, 48, 0.08);
+}
+
+:root.dark {
+  --fon: #11161F;
+  --sirt: #1B2330;
+  --matn: #F3F4F6;
+  --matn-ikkinchi: #A6B3C6;
+  --asosiy: #2563EB;
+  --asosiy-hover: #1D4ED8;
+  --asosiy-matn: #60A5FA;
+  --asosiy-yumshoq: rgba(59, 130, 246, 0.14);
+  --urgu: #FBBF24;
+  --urgu-fon: #2B2214;
+  --urgu-chegara: rgba(251, 191, 36, 0.35);
+  --muvaffaqiyat: #4ADE80;
+  --muvaffaqiyat-fon: #132A1E;
+  --muvaffaqiyat-chegara: #22C55E;
+  --xato: #F87171;
+  --xato-fon: #2E1619;
+  --xato-chegara: #EF4444;
+  --chegara: #2D3748;
+  --skelet: #242F40;
+  --soya-karta: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --soya-faol: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+@theme {
+  --font-heading: "Nunito", system-ui, -apple-system, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    background-color: var(--fon);
+    color: var(--matn);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--fon);
+    color: var(--matn);
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-heading);
+  }
+}
+
+.btn-primary {
+  background-color: var(--asosiy);
+  color: #FFFFFF;
+  border-bottom: 2px solid var(--asosiy-hover);
+  box-shadow: var(--soya-karta);
+  transition: background-color 140ms ease, transform 80ms ease, opacity 140ms ease;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--asosiy-hover);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  background-color: var(--sirt);
+  color: var(--matn);
+  border: 1.5px solid var(--chegara);
+  box-shadow: var(--soya-karta);
+  transition: border-color 140ms ease, background-color 140ms ease, transform 80ms ease, opacity 140ms ease;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  border-color: var(--asosiy);
+}
+
+.btn-secondary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.surface-card {
+  background-color: var(--sirt);
+  border: 1.5px solid var(--chegara);
+  box-shadow: var(--soya-karta);
+}
