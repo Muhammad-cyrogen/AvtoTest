@@ -6,29 +6,20 @@ import type {
   TopicMistakeStat,
   UserProfile,
 } from '../types/auth';
-import type { Question, QuizConfig, QuizMode, QuizResultData, TestFilterType } from '../types/quiz';
+import type { Question, QuizResultData } from '../types/quiz';
+import { fetchServerAttemptReview } from './quizService';
 
-const OPTION_ORDER: Record<string, number> = { A: 1, B: 2, C: 3, D: 4 };
-
-const QUESTION_SELECT = `
+// Eslatma: question_options.is_correct ustuni mijozdan yashirilgan; profil ro'yxatlarida kerak emas
+const QUESTION_SUMMARY_SELECT = `
   id,
   order_index,
   category_id,
   topic_title,
   question_text,
-  explanation_text,
-  rule_reference,
   illustration_key,
   image_url,
   is_road_sign,
-  difficulty,
-  question_options (
-    id,
-    question_id,
-    option_label,
-    option_text,
-    is_correct
-  )
+  difficulty
 `;
 
 function requireSupabase() {
@@ -36,15 +27,6 @@ function requireSupabase() {
     throw new Error("Supabase ulanishi sozlanmagan.");
   }
   return supabase;
-}
-
-function sortOptions(questions: Question[]): Question[] {
-  return questions.map((question) => ({
-    ...question,
-    question_options: [...(question.question_options ?? [])].sort(
-      (a, b) => (OPTION_ORDER[a.option_label] ?? 99) - (OPTION_ORDER[b.option_label] ?? 99)
-    ),
-  }));
 }
 
 export async function fetchUserProfile(userId: string): Promise<UserProfile | null> {
@@ -153,15 +135,17 @@ export async function fetchProfileDashboardData(userId: string): Promise<Profile
     client
       .from('test_attempts')
       .select(
-        'id, mode, status, filter_type, category_id, total_questions, correct_count, wrong_count, duration_seconds, passed, created_at, completed_at'
+        'id, mode, exam_subtype, title, status, filter_type, category_id, total_questions, correct_count, wrong_count, duration_seconds, passed, created_at, completed_at'
       )
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .limit(50),
+    // Faqat 'yakunlandi' urinishlar javoblari olinadi — 'tugallanmagan' umumiy foizga ta'sir qilmaydi
     client
       .from('attempt_answers')
-      .select('question_id, is_correct, answered_at')
+      .select('question_id, is_correct, answered_at, test_attempts!inner(status)')
       .eq('user_id', userId)
+      .eq('test_attempts.status', 'yakunlandi')
       .order('answered_at', { ascending: false }),
     client
       .from('saved_questions')
@@ -201,7 +185,9 @@ export async function fetchProfileDashboardData(userId: string): Promise<Profile
     status: row.status as 'boshlandi' | 'yakunlandi' | 'tugallanmagan',
     filter_type: (row.filter_type as string) ?? 'mixed',
     category_id: (row.category_id as string | null) ?? null,
-    category_title: row.category_id ? (categoryTitleById.get(row.category_id as string) ?? null) : null,
+    category_title:
+      (row.title as string | null) ??
+      (row.category_id ? (categoryTitleById.get(row.category_id as string) ?? null) : null),
     total_questions: (row.total_questions as number) ?? 0,
     correct_count: (row.correct_count as number) ?? 0,
     wrong_count: (row.wrong_count as number) ?? 0,
@@ -272,11 +258,11 @@ export async function fetchProfileDashboardData(userId: string): Promise<Profile
   if (uniqueQuestionIdsToLoad.length > 0) {
     const { data: qData } = await client
       .from('questions')
-      .select(QUESTION_SELECT)
+      .select(QUESTION_SUMMARY_SELECT)
       .in('id', uniqueQuestionIdsToLoad);
 
-    for (const q of sortOptions((qData ?? []) as Question[])) {
-      questionById.set(q.id, q);
+    for (const q of (qData ?? []) as Array<Omit<Question, 'question_options'>>) {
+      questionById.set(q.id, { ...q, question_options: [] });
     }
   }
 
@@ -309,107 +295,5 @@ export async function fetchProfileDashboardData(userId: string): Promise<Profile
 }
 
 export async function fetchAttemptResultById(attemptId: string): Promise<QuizResultData> {
-  const client = requireSupabase();
-
-  const { data: attempt, error } = await client
-    .from('test_attempts')
-    .select(
-      'id, mode, filter_type, category_id, total_questions, correct_count, wrong_count, duration_seconds, passed, answers'
-    )
-    .eq('id', attemptId)
-    .single();
-
-  if (error || !attempt) {
-    throw new Error("Urinish tafsilotlarini yuklab bo'lmadi.");
-  }
-
-  const storedAnswers = Array.isArray(attempt.answers)
-    ? (attempt.answers as Array<{
-        question_id?: string;
-        selected_option_id?: string;
-      }>)
-    : [];
-
-  let questionIds = storedAnswers
-    .map((a) => a.question_id)
-    .filter((id): id is string => Boolean(id));
-
-  const selectedOptionIds: Record<string, string> = {};
-  for (const a of storedAnswers) {
-    if (a.question_id && a.selected_option_id) {
-      selectedOptionIds[a.question_id] = a.selected_option_id;
-    }
-  }
-
-  if (questionIds.length === 0) {
-    const { data: answerRows } = await client
-      .from('attempt_answers')
-      .select('question_id, selected_option_id')
-      .eq('attempt_id', attemptId);
-
-    for (const row of answerRows ?? []) {
-      const qId = row.question_id as string;
-      questionIds.push(qId);
-      if (row.selected_option_id) {
-        selectedOptionIds[qId] = row.selected_option_id as string;
-      }
-    }
-  }
-
-  questionIds = Array.from(new Set(questionIds));
-  let questions: Question[] = [];
-  if (questionIds.length > 0) {
-    const { data: qData } = await client
-      .from('questions')
-      .select(QUESTION_SELECT)
-      .in('id', questionIds);
-
-    const byId = new Map<string, Question>();
-    for (const q of sortOptions((qData ?? []) as Question[])) {
-      byId.set(q.id, q);
-    }
-    questions = questionIds
-      .map((id) => byId.get(id))
-      .filter((q): q is Question => Boolean(q));
-  }
-
-  const totalQuestions = (attempt.total_questions as number) || questions.length;
-  const correctCount = (attempt.correct_count as number) || 0;
-  const wrongCount = (attempt.wrong_count as number) || Math.max(0, totalQuestions - correctCount);
-  const percentage = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
-
-  const filterType = ((attempt.filter_type as TestFilterType) || 'mixed') as TestFilterType;
-  const mode: QuizMode = attempt.mode === 'learning' ? 'learning' : 'exam';
-  const config: QuizConfig = {
-    filterType,
-    mode,
-    title:
-      filterType === 'mistakes'
-        ? 'Xatolar ustida ishlash'
-        : filterType === 'saved'
-          ? 'Saqlangan savollar'
-          : filterType === 'road_signs'
-            ? "Yo'l belgilari"
-            : filterType === 'with_images'
-              ? 'Rasmli savollar'
-              : mode === 'exam'
-                ? 'Imtihon natijasi'
-                : "O'rganish testi",
-    categoryId: (attempt.category_id as string | null) ?? null,
-  };
-
-  return {
-    config,
-    attemptId: attempt.id as string,
-    savedToSupabase: true,
-    saveError: null,
-    totalQuestions,
-    correctCount,
-    wrongCount,
-    percentage,
-    durationSeconds: (attempt.duration_seconds as number | null) ?? 0,
-    passed: Boolean(attempt.passed),
-    questions,
-    selectedOptionIds,
-  };
+  return fetchServerAttemptReview(attemptId);
 }

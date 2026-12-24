@@ -1,15 +1,25 @@
 import { getClientId } from '../lib/clientId';
 import { getActiveUserId, isSupabaseConfigured, supabase } from '../lib/supabase';
 import type {
-  AttemptAnswerPayload,
+  ActiveSessionData,
+  ActiveSessionMeta,
+  AttemptStatus,
   Category,
   DashboardStats,
+  DifficultyLevel,
   ExamSettings,
+  ExamSubtype,
+  LearningFeedback,
   Question,
+  QuestionSummaryMeta,
   QuizConfig,
+  QuizMode,
+  QuizResultData,
+  TestFilterType,
 } from '../types/quiz';
 
 const OPTION_ORDER: Record<string, number> = { A: 1, B: 2, C: 3, D: 4 };
+const ACTIVE_SESSION_STORAGE_KEY = 'avto-active-attempt-id-v1';
 
 const DEFAULT_EXAM_SETTINGS: ExamSettings = {
   question_count: 20,
@@ -18,27 +28,6 @@ const DEFAULT_EXAM_SETTINGS: ExamSettings = {
   guest_question_limit: 20,
   guest_exam_limit: 1,
 };
-
-const QUESTION_SELECT = `
-  id,
-  order_index,
-  category_id,
-  topic_title,
-  question_text,
-  explanation_text,
-  rule_reference,
-  illustration_key,
-  image_url,
-  is_road_sign,
-  difficulty,
-  question_options (
-    id,
-    question_id,
-    option_label,
-    option_text,
-    is_correct
-  )
-`;
 
 function ensureSupabase() {
   if (!isSupabaseConfigured || !supabase) {
@@ -58,52 +47,106 @@ function sortOptions(questions: Question[]): Question[] {
   }));
 }
 
-function shuffleArray<T>(items: T[]): T[] {
-  const arr = [...items];
-  for (let i = arr.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
+export function getStoredActiveAttemptId(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return localStorage.getItem(ACTIVE_SESSION_STORAGE_KEY);
+  } catch {
+    return null;
   }
-  return arr;
 }
 
-/**
- * Foydalanuvchi (yoki mehmon client_id) bo'yicha oxirgi urinishda xato javob berilgan
- * (hali to'g'ri yopilmagan) savollar ID ro'yxatini qaytaradi.
- */
-export async function fetchActiveMistakeQuestionIds(): Promise<string[]> {
-  const client = ensureSupabase();
-  const userId = await getActiveUserId();
-  const clientId = getClientId();
-
-  let query = client
-    .from('attempt_answers')
-    .select('question_id, is_correct, answered_at')
-    .order('answered_at', { ascending: false });
-
-  query = userId
-    ? query.eq('user_id', userId)
-    : query.is('user_id', null).eq('client_id', clientId);
-
-  const { data, error } = await query;
-
-  if (error) {
-    throw new Error(`Xato qilingan savollarni olishda xato: ${error.message}`);
-  }
-
-  const latestByQuestion = new Map<string, boolean>();
-  for (const row of data ?? []) {
-    const qId = row.question_id as string;
-    if (!latestByQuestion.has(qId)) {
-      latestByQuestion.set(qId, Boolean(row.is_correct));
+export function setStoredActiveAttemptId(attemptId: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (attemptId) {
+      localStorage.setItem(ACTIVE_SESSION_STORAGE_KEY, attemptId);
+    } else {
+      localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
     }
+  } catch {
+    // ignore storage errors
   }
+}
 
-  const wrongIds: string[] = [];
-  for (const [qId, isCorrect] of latestByQuestion.entries()) {
-    if (!isCorrect) wrongIds.push(qId);
-  }
-  return wrongIds;
+interface RawServerReviewPayload {
+  attempt: {
+    id: string;
+    mode: string;
+    exam_subtype: string | null;
+    filter_type: string;
+    category_id: string | null;
+    difficulty_filter: string | null;
+    title: string | null;
+    status: AttemptStatus;
+    total_questions: number;
+    correct_count: number;
+    wrong_count: number;
+    pass_threshold: number | null;
+    time_limit_seconds: number | null;
+    duration_seconds: number;
+    passed: boolean;
+    timed_out?: boolean;
+  };
+  questions: Question[];
+  selected_option_ids: Record<string, string>;
+}
+
+export function mapServerReviewToQuizResult(
+  payload: RawServerReviewPayload,
+  fallbackConfig?: QuizConfig
+): QuizResultData {
+  const attempt = payload.attempt;
+  const questions = sortOptions(payload.questions ?? []);
+  const selectedOptionIds = payload.selected_option_ids ?? {};
+  const totalQuestions = attempt.total_questions || questions.length;
+  const correctCount = attempt.correct_count ?? 0;
+  const wrongCount =
+    attempt.status === 'tugallanmagan'
+      ? Math.max(0, totalQuestions - correctCount)
+      : (attempt.wrong_count ?? Math.max(0, totalQuestions - correctCount));
+  const percentage = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
+
+  const mode: QuizMode = attempt.mode === 'learning' ? 'learning' : 'exam';
+  const filterType = (attempt.filter_type || fallbackConfig?.filterType || 'mixed') as TestFilterType;
+  const examSubtype = (attempt.exam_subtype as ExamSubtype | null) ?? fallbackConfig?.examSubtype ?? null;
+  const difficulty = (attempt.difficulty_filter as DifficultyLevel | null) ?? fallbackConfig?.difficulty ?? 'all';
+
+  const config: QuizConfig = {
+    filterType,
+    mode,
+    examSubtype,
+    categoryId: attempt.category_id ?? fallbackConfig?.categoryId ?? null,
+    difficulty,
+    questionCount: fallbackConfig?.questionCount ?? totalQuestions,
+    timeLimitMinutes: attempt.time_limit_seconds ? Math.round(attempt.time_limit_seconds / 60) : null,
+    title:
+      attempt.title ||
+      fallbackConfig?.title ||
+      (mode === 'exam'
+        ? examSubtype === 'custom'
+          ? 'Erkin imtihon'
+          : 'Rasmiy imtihon simulyatori'
+        : "O'rganish testi"),
+  };
+
+  return {
+    config,
+    attemptId: attempt.id,
+    status: attempt.status,
+    timedOut: Boolean(attempt.timed_out),
+    passThreshold: attempt.pass_threshold ?? null,
+    savedToSupabase: true,
+    saveError: null,
+    totalQuestions,
+    correctCount,
+    wrongCount,
+    percentage,
+    durationSeconds: attempt.duration_seconds ?? 0,
+    passed: Boolean(attempt.passed),
+    questions,
+    selectedOptionIds,
+  };
 }
 
 export async function fetchDashboardSummary(): Promise<{
@@ -122,24 +165,27 @@ export async function fetchDashboardSummary(): Promise<{
         .is('user_id', null)
         .eq('client_id', clientId);
 
+  // RLS va inner join orqali faqat 'yakunlandi' urinishlardagi javoblar olinadi
   const answersQuery = userId
     ? client
         .from('attempt_answers')
-        .select('question_id, is_correct, answered_at')
+        .select('question_id, is_correct, answered_at, test_attempts!inner(status)')
         .eq('user_id', userId)
+        .eq('test_attempts.status', 'yakunlandi')
         .order('answered_at', { ascending: false })
     : client
         .from('attempt_answers')
-        .select('question_id, is_correct, answered_at')
+        .select('question_id, is_correct, answered_at, test_attempts!inner(status)')
         .is('user_id', null)
         .eq('client_id', clientId)
+        .eq('test_attempts.status', 'yakunlandi')
         .order('answered_at', { ascending: false });
 
   const [categoriesRes, questionsRes, settingsRes, savedRes, answersRes] = await Promise.all([
     client.from('categories').select('*').order('order_index', { ascending: true }),
     client
       .from('questions')
-      .select('id, category_id, image_url, illustration_key, is_road_sign'),
+      .select('id, category_id, image_url, illustration_key, is_road_sign, difficulty'),
     client.from('exam_settings').select('*').eq('id', 1).maybeSingle(),
     savedQuery,
     answersQuery,
@@ -161,18 +207,28 @@ export async function fetchDashboardSummary(): Promise<{
     image_url: string | null;
     illustration_key: string | null;
     is_road_sign: boolean;
+    difficulty: 'easy' | 'medium' | 'hard';
   }>;
 
   const countByCategory = new Map<string, number>();
   let roadSignCount = 0;
   let withImagesCount = 0;
+  const questionMeta: QuestionSummaryMeta[] = [];
 
   for (const q of rawQuestions) {
+    const hasImage = Boolean(q.image_url || q.illustration_key);
     if (q.category_id) {
       countByCategory.set(q.category_id, (countByCategory.get(q.category_id) ?? 0) + 1);
     }
     if (q.is_road_sign) roadSignCount += 1;
-    if (q.image_url || q.illustration_key) withImagesCount += 1;
+    if (hasImage) withImagesCount += 1;
+    questionMeta.push({
+      id: q.id,
+      category_id: q.category_id,
+      is_road_sign: Boolean(q.is_road_sign),
+      has_image: hasImage,
+      difficulty: q.difficulty || 'medium',
+    });
   }
 
   const categories: Category[] = (categoriesRes.data ?? []).map((cat) => ({
@@ -197,12 +253,14 @@ export async function fetchDashboardSummary(): Promise<{
       }
     }
   }
-  let mistakesCount = 0;
-  for (const isCorrect of latestByQuestion.values()) {
-    if (!isCorrect) mistakesCount += 1;
+  const mistakeQuestionIds: string[] = [];
+  for (const [qId, isCorrect] of latestByQuestion.entries()) {
+    if (!isCorrect) mistakeQuestionIds.push(qId);
   }
 
-  const savedCount = !savedRes.error && savedRes.data ? savedRes.data.length : 0;
+  const savedQuestionIds = !savedRes.error && savedRes.data
+    ? savedRes.data.map((row) => row.question_id as string)
+    : [];
 
   const examSettings: ExamSettings =
     !settingsRes.error && settingsRes.data
@@ -222,161 +280,274 @@ export async function fetchDashboardSummary(): Promise<{
       topicCount,
       roadSignCount,
       withImagesCount,
-      mistakesCount,
-      savedCount,
+      mistakesCount: mistakeQuestionIds.length,
+      savedCount: savedQuestionIds.length,
       examSettings,
+      questionMeta,
+      mistakeQuestionIds,
+      savedQuestionIds,
     },
   };
 }
 
-export async function fetchQuestionsForConfig(config: QuizConfig): Promise<Question[]> {
+export type StartSessionResponse =
+  | { status: 'started'; session: ActiveSessionData }
+  | { status: 'empty' }
+  | { status: 'limit_reached'; reason: 'exam' | 'questions' };
+
+export async function startServerTestSession(config: QuizConfig): Promise<StartSessionResponse> {
   const client = ensureSupabase();
-  const userId = await getActiveUserId();
-  const clientId = getClientId();
 
-  if (config.questionIds && config.questionIds.length > 0) {
-    const { data, error } = await client
-      .from('questions')
-      .select(QUESTION_SELECT)
-      .in('id', config.questionIds)
-      .order('order_index', { ascending: true });
-
-    if (error) throw new Error(`Savollarni yuklab bo'lmadi: ${error.message}`);
-    return sortOptions((data ?? []) as Question[]);
-  }
-
-  if (config.filterType === 'saved') {
-    const savedQuery = userId
-      ? client
-          .from('saved_questions')
-          .select('question_id')
-          .eq('user_id', userId)
-          .order('created_at', { ascending: false })
-      : client
-          .from('saved_questions')
-          .select('question_id')
-          .is('user_id', null)
-          .eq('client_id', clientId)
-          .order('created_at', { ascending: false });
-
-    const { data: savedRows, error: savedErr } = await savedQuery;
-
-    if (savedErr) throw new Error(`Saqlangan savollarni olishda xato: ${savedErr.message}`);
-    const ids = (savedRows ?? []).map((r) => r.question_id as string);
-    if (ids.length === 0) return [];
-
-    const { data, error } = await client
-      .from('questions')
-      .select(QUESTION_SELECT)
-      .in('id', ids)
-      .order('order_index', { ascending: true });
-
-    if (error) throw new Error(`Saqlangan savollarni yuklab bo'lmadi: ${error.message}`);
-    return sortOptions((data ?? []) as Question[]);
-  }
-
-  if (config.filterType === 'mistakes') {
-    const wrongIds = await fetchActiveMistakeQuestionIds();
-    if (wrongIds.length === 0) return [];
-
-    const { data, error } = await client
-      .from('questions')
-      .select(QUESTION_SELECT)
-      .in('id', wrongIds)
-      .order('order_index', { ascending: true });
-
-    if (error) throw new Error(`Xato qilingan savollarni yuklab bo'lmadi: ${error.message}`);
-    return sortOptions((data ?? []) as Question[]);
-  }
-
-  let query = client.from('questions').select(QUESTION_SELECT);
-
-  if (config.filterType === 'category' && config.categoryId) {
-    query = query.eq('category_id', config.categoryId);
-  } else if (config.filterType === 'road_signs') {
-    query = query.eq('is_road_sign', true);
-    if (config.categoryId) {
-      query = query.eq('category_id', config.categoryId);
-    }
-  } else if (config.filterType === 'with_images') {
-    query = query.or('image_url.not.is.null,illustration_key.not.is.null');
-  }
-
-  const { data, error } = await query.order('order_index', { ascending: true });
+  const { data, error } = await client.rpc('start_test_session', {
+    p_mode: config.mode,
+    p_filter_type: config.filterType,
+    p_exam_subtype: config.mode === 'exam' ? (config.examSubtype ?? 'official') : null,
+    p_category_id: config.categoryId ?? null,
+    p_difficulty: config.difficulty ?? 'all',
+    p_question_count: config.questionCount ?? null,
+    p_time_limit_minutes: config.timeLimitMinutes ?? null,
+    p_question_ids: config.questionIds && config.questionIds.length > 0 ? config.questionIds : null,
+    p_title: config.title,
+  });
 
   if (error) {
-    throw new Error(
-      `Savollarni yuklab bo'lmadi: ${error.message}. Internetni yoki Supabase jadval sozlamalarini tekshiring.`
-    );
+    throw new Error(`Test sessiyasini boshlab bo'lmadi: ${error.message}`);
   }
 
-  const normalized = sortOptions((data ?? []) as Question[]);
-  if (config.filterType === 'mixed') {
-    return shuffleArray(normalized);
+  const raw = data as {
+    status: string;
+    reason?: 'exam' | 'questions';
+    attempt?: ActiveSessionMeta;
+    questions?: Question[];
+    answers?: Record<string, string>;
+    feedback?: Record<string, LearningFeedback>;
+  };
+
+  if (raw.status === 'limit_reached') {
+    return { status: 'limit_reached', reason: raw.reason ?? 'questions' };
   }
 
-  return normalized;
+  if (raw.status === 'empty' || !raw.attempt) {
+    return { status: 'empty' };
+  }
+
+  setStoredActiveAttemptId(raw.attempt.id);
+
+  return {
+    status: 'started',
+    session: {
+      attempt: raw.attempt,
+      questions: sortOptions(raw.questions ?? []),
+      answers: raw.answers ?? {},
+      feedback: raw.feedback ?? {},
+    },
+  };
 }
 
-export async function saveTestAttempt(params: {
-  config: QuizConfig;
-  totalQuestions: number;
-  correctCount: number;
-  wrongCount: number;
-  durationSeconds: number;
-  passed: boolean;
-  answers: AttemptAnswerPayload[];
-}): Promise<string> {
-  const client = ensureSupabase();
-  const userId = await getActiveUserId();
-  const clientId = getClientId();
+export type ActiveSessionCheckResponse =
+  | { status: 'none' }
+  | { status: 'active'; session: ActiveSessionData }
+  | { status: 'expired_finished'; result: QuizResultData };
 
-  const { data, error } = await client
-    .from('test_attempts')
-    .insert({
-      user_id: userId,
-      client_id: userId ? null : clientId,
-      mode: params.config.mode,
-      status: 'yakunlandi',
-      filter_type: params.config.filterType,
-      category_id: params.config.categoryId ?? null,
-      total_questions: params.totalQuestions,
-      correct_count: params.correctCount,
-      wrong_count: params.wrongCount,
-      duration_seconds: params.durationSeconds,
-      passed: params.passed,
-      completed_at: new Date().toISOString(),
-      answers: params.answers,
-    })
-    .select('id')
-    .single();
+export async function fetchActiveTestSession(
+  attemptId?: string | null
+): Promise<ActiveSessionCheckResponse> {
+  const client = ensureSupabase();
+  const { data, error } = await client.rpc('get_active_test_session', {
+    p_attempt_id: attemptId ?? null,
+  });
 
   if (error) {
-    throw new Error(`Natijani bazaga saqlab bo'lmadi: ${error.message}`);
+    throw new Error(`Faol sessiyani tekshirib bo'lmadi: ${error.message}`);
   }
 
-  const attemptId = data.id as string;
+  const raw = data as {
+    status: string;
+    attempt?: ActiveSessionMeta;
+    questions?: Question[];
+    answers?: Record<string, string>;
+    feedback?: Record<string, LearningFeedback>;
+    result?: RawServerReviewPayload;
+  };
 
-  if (params.answers.length > 0) {
-    const answerRows = params.answers.map((ans) => ({
-      attempt_id: attemptId,
-      question_id: ans.question_id,
-      selected_option_id: ans.selected_option_id || null,
-      is_correct: ans.is_correct,
-      user_id: userId,
-      client_id: userId ? null : clientId,
-    }));
+  if (raw.status === 'expired_finished' && raw.result) {
+    setStoredActiveAttemptId(null);
+    return {
+      status: 'expired_finished',
+      result: mapServerReviewToQuizResult(raw.result),
+    };
+  }
 
-    const { error: answersError } = await client
-      .from('attempt_answers')
-      .upsert(answerRows, { onConflict: 'attempt_id,question_id' });
+  if (raw.status === 'active' && raw.attempt) {
+    setStoredActiveAttemptId(raw.attempt.id);
+    return {
+      status: 'active',
+      session: {
+        attempt: raw.attempt,
+        questions: sortOptions(raw.questions ?? []),
+        answers: raw.answers ?? {},
+        feedback: raw.feedback ?? {},
+      },
+    };
+  }
 
-    if (answersError) {
-      throw new Error(
-        `Urinish saqlandi, lekin batafsil javoblar yozilmadi: ${answersError.message}`
-      );
+  setStoredActiveAttemptId(null);
+  return { status: 'none' };
+}
+
+export type SubmitAnswerResponse =
+  | {
+      status: 'saved';
+      mode: 'learning';
+      selected_option_id: string;
+      feedback: LearningFeedback;
     }
+  | {
+      status: 'saved';
+      mode: 'exam';
+      selected_option_id: string;
+    }
+  | {
+      status: 'expired_finished';
+      result: QuizResultData;
+    }
+  | {
+      status: 'already_closed';
+      attempt_status: AttemptStatus;
+    };
+
+export async function submitServerSessionAnswer(params: {
+  attemptId: string;
+  questionId: string;
+  selectedOptionId: string;
+  currentIndex: number;
+}): Promise<SubmitAnswerResponse> {
+  const client = ensureSupabase();
+
+  const { data, error } = await client.rpc('submit_session_answer', {
+    p_attempt_id: params.attemptId,
+    p_question_id: params.questionId,
+    p_selected_option_id: params.selectedOptionId,
+    p_current_index: params.currentIndex,
+  });
+
+  if (error) {
+    throw new Error(`Javobni saqlab bo'lmadi: ${error.message}`);
   }
 
-  return attemptId;
+  const raw = data as {
+    status: string;
+    mode?: QuizMode;
+    selected_option_id?: string;
+    feedback?: LearningFeedback;
+    attempt_status?: AttemptStatus;
+    result?: RawServerReviewPayload;
+  };
+
+  if (raw.status === 'expired_finished' && raw.result) {
+    setStoredActiveAttemptId(null);
+    return {
+      status: 'expired_finished',
+      result: mapServerReviewToQuizResult(raw.result),
+    };
+  }
+
+  if (raw.status === 'already_closed') {
+    setStoredActiveAttemptId(null);
+    return {
+      status: 'already_closed',
+      attempt_status: raw.attempt_status ?? 'yakunlandi',
+    };
+  }
+
+  if (raw.mode === 'learning' && raw.feedback) {
+    return {
+      status: 'saved',
+      mode: 'learning',
+      selected_option_id: raw.selected_option_id ?? params.selectedOptionId,
+      feedback: raw.feedback,
+    };
+  }
+
+  return {
+    status: 'saved',
+    mode: 'exam',
+    selected_option_id: raw.selected_option_id ?? params.selectedOptionId,
+  };
+}
+
+export async function updateServerSessionProgress(
+  attemptId: string,
+  currentIndex: number
+): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  await supabase.rpc('update_session_progress', {
+    p_attempt_id: attemptId,
+    p_current_index: currentIndex,
+  });
+}
+
+export async function finishServerTestSession(
+  attemptId: string,
+  timedOut = false,
+  fallbackConfig?: QuizConfig
+): Promise<QuizResultData> {
+  const client = ensureSupabase();
+  const { data, error } = await client.rpc('finish_test_session', {
+    p_attempt_id: attemptId,
+    p_timed_out: timedOut,
+  });
+
+  if (error) {
+    throw new Error(`Testni yakunlab bo'lmadi: ${error.message}`);
+  }
+
+  setStoredActiveAttemptId(null);
+  return mapServerReviewToQuizResult(data as RawServerReviewPayload, fallbackConfig);
+}
+
+export type AbandonSessionResponse =
+  | { status: 'tugallanmagan' }
+  | { status: 'expired_finished'; result: QuizResultData };
+
+export async function abandonServerTestSession(
+  attemptId: string
+): Promise<AbandonSessionResponse> {
+  const client = ensureSupabase();
+  const { data, error } = await client.rpc('abandon_test_session', {
+    p_attempt_id: attemptId,
+  });
+
+  if (error) {
+    throw new Error(`Sessiyani to'xtatib bo'lmadi: ${error.message}`);
+  }
+
+  setStoredActiveAttemptId(null);
+
+  const raw = data as {
+    status: string;
+    result?: RawServerReviewPayload;
+  };
+
+  if (raw.status === 'expired_finished' && raw.result) {
+    return {
+      status: 'expired_finished',
+      result: mapServerReviewToQuizResult(raw.result),
+    };
+  }
+
+  return { status: 'tugallanmagan' };
+}
+
+export async function fetchServerAttemptReview(attemptId: string): Promise<QuizResultData> {
+  const client = ensureSupabase();
+  const { data, error } = await client.rpc('get_attempt_review', {
+    p_attempt_id: attemptId,
+  });
+
+  if (error) {
+    throw new Error(`Urinish tahlilini yuklab bo'lmadi: ${error.message}`);
+  }
+
+  return mapServerReviewToQuizResult(data as RawServerReviewPayload);
 }

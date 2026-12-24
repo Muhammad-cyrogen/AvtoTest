@@ -39,6 +39,7 @@ interface ProfilePageProps {
   onBack: () => void;
   onStartQuiz: (config: QuizConfig) => void;
   onViewAttemptResult: (result: QuizResultData) => void;
+  onResumeAttempt?: (attemptId: string) => void;
   onOpenAdmin: () => void;
   onSignedOut: () => void;
   onDashboardChanged: () => void;
@@ -94,6 +95,7 @@ export function ProfilePage({
   onBack,
   onStartQuiz,
   onViewAttemptResult,
+  onResumeAttempt,
   onOpenAdmin,
   onSignedOut,
   onDashboardChanged,
@@ -207,11 +209,15 @@ export function ProfilePage({
     }
   };
 
-  const handleOpenAttempt = async (attemptId: string) => {
+  const handleOpenAttempt = async (item: AttemptHistoryItem) => {
     if (openingAttemptId) return;
-    setOpeningAttemptId(attemptId);
+    if (item.status === 'boshlandi') {
+      onResumeAttempt?.(item.id);
+      return;
+    }
+    setOpeningAttemptId(item.id);
     try {
-      const res = await fetchAttemptResultById(attemptId);
+      const res = await fetchAttemptResultById(item.id);
       onViewAttemptResult(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Urinish tafsilotlarini ochib bo'lmadi.");
@@ -736,6 +742,7 @@ export function ProfilePage({
                           item.total_questions > 0
                             ? Math.round((item.correct_count / item.total_questions) * 100)
                             : 0;
+                        const isInProgress = item.status === 'boshlandi';
                         const isIncomplete = item.status === 'tugallanmagan';
                         const isOpening = openingAttemptId === item.id;
 
@@ -744,7 +751,7 @@ export function ProfilePage({
                             key={item.id}
                             type="button"
                             disabled={isOpening}
-                            onClick={() => void handleOpenAttempt(item.id)}
+                            onClick={() => void handleOpenAttempt(item)}
                             className="surface-card flex w-full cursor-pointer flex-col justify-between gap-3 rounded-2xl p-4 text-left transition-all hover:border-[var(--asosiy)] sm:flex-row sm:items-center sm:p-5"
                           >
                             <div className="flex flex-col gap-1">
@@ -778,34 +785,43 @@ export function ProfilePage({
                             <div className="flex items-center justify-between gap-3 sm:justify-end">
                               <div className="text-right">
                                 <div className="font-[Nunito] text-base font-extrabold tabular-nums">
-                                  {item.correct_count} / {item.total_questions} ({pct}%)
+                                  {isInProgress || isIncomplete
+                                    ? `${item.total_questions} ${t('savol')}`
+                                    : `${item.correct_count} / ${item.total_questions} (${pct}%)`}
                                 </div>
                               </div>
 
                               <span
                                 className="rounded-full px-3 py-1 text-xs font-bold"
                                 style={
-                                  isIncomplete
+                                  isInProgress
                                     ? {
-                                        backgroundColor: 'var(--urgu-fon)',
-                                        color: 'var(--urgu)',
+                                        backgroundColor: 'var(--asosiy-yumshoq)',
+                                        color: 'var(--asosiy-matn)',
                                       }
-                                    : item.passed
+                                    : isIncomplete
                                       ? {
-                                          backgroundColor: 'var(--muvaffaqiyat-fon)',
-                                          color: 'var(--muvaffaqiyat)',
+                                          backgroundColor: 'var(--urgu-fon)',
+                                          color: 'var(--urgu)',
                                         }
-                                      : {
-                                          backgroundColor: 'var(--xato-fon)',
-                                          color: 'var(--xato)',
-                                        }
+                                      : item.passed
+                                        ? {
+                                            backgroundColor: 'var(--muvaffaqiyat-fon)',
+                                            color: 'var(--muvaffaqiyat)',
+                                          }
+                                        : {
+                                            backgroundColor: 'var(--xato-fon)',
+                                            color: 'var(--xato)',
+                                          }
                                 }
                               >
-                                {isIncomplete
-                                  ? t('Tugallanmagan')
-                                  : item.passed
-                                    ? t("O'tdi")
-                                    : t('Yiqildi')}
+                                {isInProgress
+                                  ? t('Davom ettirish')
+                                  : isIncomplete
+                                    ? t('Tugallanmagan')
+                                    : item.passed
+                                      ? t("O'tdi")
+                                      : t('Yiqildi')}
                               </span>
 
                               {isOpening ? (

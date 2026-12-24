@@ -7,92 +7,196 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Flag,
   Lightbulb,
   Loader2,
   Moon,
   RefreshCw,
   Sun,
+  WifiOff,
   X,
   XCircle,
 } from 'lucide-react';
 import { ScriptSwitcher } from '../components/Header';
 import { QuestionImage } from '../components/QuestionImage';
+import { QuestionReportModal } from '../components/QuestionReportModal';
 import { useScript } from '../context/ScriptContext';
 import type { ThemeMode } from '../hooks/useTheme';
-import { fetchQuestionsForConfig, saveTestAttempt } from '../services/quizService';
+import {
+  abandonServerTestSession,
+  finishServerTestSession,
+  startServerTestSession,
+  submitServerSessionAnswer,
+  updateServerSessionProgress,
+} from '../services/quizService';
 import { fetchSavedQuestionIds, toggleSavedQuestion } from '../services/savedService';
-import type { AttemptAnswerPayload, Question, QuizConfig, QuizResultData } from '../types/quiz';
+import type {
+  ActiveSessionData,
+  LearningFeedback,
+  Question,
+  QuizConfig,
+  QuizResultData,
+} from '../types/quiz';
 
 interface QuizPageProps {
   config: QuizConfig;
+  initialSession?: ActiveSessionData | null;
   theme: ThemeMode;
-  isGuest?: boolean;
-  guestRemainingQuestions?: number | null;
   onToggleTheme: () => void;
-  onExit: () => void;
+  onPauseExit: () => void;
+  onAbandonExit: () => void;
   onFinish: (result: QuizResultData) => void;
+  onGuestLimitReached: (reason: 'exam' | 'questions') => void;
   onSavedChange: () => void;
 }
 
 function formatSeconds(totalSeconds: number): string {
-  const mins = Math.floor(totalSeconds / 60);
-  const secs = totalSeconds % 60;
+  const safe = Math.max(0, totalSeconds);
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
 export function QuizPage({
   config,
+  initialSession = null,
   theme,
-  isGuest = false,
-  guestRemainingQuestions = null,
   onToggleTheme,
-  onExit,
+  onPauseExit,
+  onAbandonExit,
   onFinish,
+  onGuestLimitReached,
   onSavedChange,
 }: QuizPageProps) {
   const { t } = useScript();
-  const isLearning = config.mode === 'learning';
 
-  const [questions, setQuestions] = useState<Question[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [session, setSession] = useState<ActiveSessionData | null>(initialSession);
+  const [questions, setQuestions] = useState<Question[]>(initialSession?.questions ?? []);
+  const [loading, setLoading] = useState(!initialSession);
   const [error, setError] = useState<string | null>(null);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [selectedOptionIds, setSelectedOptionIds] = useState<Record<string, string>>({});
+  const [isEmpty, setIsEmpty] = useState(false);
+
+  const [currentIndex, setCurrentIndex] = useState(initialSession?.attempt.current_index ?? 0);
+  const [selectedOptionIds, setSelectedOptionIds] = useState<Record<string, string>>(
+    initialSession?.answers ?? {}
+  );
+  const [feedbackMap, setFeedbackMap] = useState<Record<string, LearningFeedback>>(
+    initialSession?.feedback ?? {}
+  );
+
+  // Tarmoq uzilganda serverga yuborilmagan javoblarni saqlab turamiz
+  const [pendingSync, setPendingSync] = useState<Record<string, string>>({});
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [syncingPending, setSyncingPending] = useState(false);
+  const [checkingQuestionId, setCheckingQuestionId] = useState<string | null>(null);
+
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const [savingQuestionId, setSavingQuestionId] = useState<string | null>(null);
   const [saveFeedbackError, setSaveFeedbackError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const startTimeRef = useRef<number>(Date.now());
 
-  const loadQuestions = useCallback(async () => {
+  const [submitting, setSubmitting] = useState(false);
+  const [finishError, setFinishError] = useState<string | null>(null);
+  const [abandoning, setAbandoning] = useState(false);
+  const [showExitModal, setShowExitModal] = useState(false);
+  const [reportTarget, setReportTarget] = useState<{ id: string; label: string } | null>(null);
+
+  const [isOffline, setIsOffline] = useState(
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
+
+  // Taymer: imtihonda teskari sanoq (remainingSeconds), vaqtsiz rejimda o'tgan vaqt (elapsedSeconds)
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(
+    initialSession?.attempt.remaining_seconds ?? null
+  );
+  const [elapsedSeconds, setElapsedSeconds] = useState<number>(
+    initialSession?.attempt.elapsed_seconds ?? 0
+  );
+
+  const deadlineMsRef = useRef<number | null>(
+    initialSession && initialSession.attempt.remaining_seconds !== null
+      ? Date.now() + initialSession.attempt.remaining_seconds * 1000
+      : null
+  );
+  const startBaseMsRef = useRef<number>(
+    Date.now() - (initialSession?.attempt.elapsed_seconds ?? 0) * 1000
+  );
+  const autoFinishTriggeredRef = useRef(false);
+  const pendingSyncRef = useRef<Record<string, string>>({});
+  pendingSyncRef.current = pendingSync;
+
+  const isLearning = (session?.attempt.mode ?? config.mode) === 'learning';
+  const sessionTitle = session?.attempt.title ?? config.title;
+  const attemptId = session?.attempt.id ?? null;
+
+  // Tarmoq holatini kuzatish
+  useEffect(() => {
+    const handleOnline = () => setIsOffline(false);
+    const handleOffline = () => setIsOffline(true);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  const hydrateSession = useCallback((nextSession: ActiveSessionData) => {
+    setSession(nextSession);
+    setQuestions(nextSession.questions);
+    setSelectedOptionIds(nextSession.answers ?? {});
+    setFeedbackMap(nextSession.feedback ?? {});
+    setPendingSync({});
+    setSyncError(null);
+    setFinishError(null);
+    setIsEmpty(nextSession.questions.length === 0);
+    setCurrentIndex(
+      Math.min(
+        Math.max(0, nextSession.attempt.current_index ?? 0),
+        Math.max(0, nextSession.questions.length - 1)
+      )
+    );
+    autoFinishTriggeredRef.current = false;
+
+    if (nextSession.attempt.remaining_seconds !== null) {
+      deadlineMsRef.current = Date.now() + nextSession.attempt.remaining_seconds * 1000;
+      setRemainingSeconds(nextSession.attempt.remaining_seconds);
+    } else {
+      deadlineMsRef.current = null;
+      setRemainingSeconds(null);
+    }
+    startBaseMsRef.current = Date.now() - (nextSession.attempt.elapsed_seconds ?? 0) * 1000;
+    setElapsedSeconds(nextSession.attempt.elapsed_seconds ?? 0);
+  }, []);
+
+  const initSession = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setIsEmpty(false);
     setSaveFeedbackError(null);
+
     try {
-      const [loaded, savedList] = await Promise.all([
-        fetchQuestionsForConfig(config),
+      const [sessionRes, savedList] = await Promise.all([
+        initialSession
+          ? Promise.resolve({ status: 'started' as const, session: initialSession })
+          : startServerTestSession(config),
         fetchSavedQuestionIds().catch(() => [] as string[]),
       ]);
-      let sessionQuestions = loaded;
-      if (isGuest) {
-        if (config.mode === 'exam' && sessionQuestions.length > 20) {
-          sessionQuestions = sessionQuestions.slice(0, 20);
-        } else if (
-          config.mode !== 'exam' &&
-          typeof guestRemainingQuestions === 'number' &&
-          guestRemainingQuestions > 0 &&
-          sessionQuestions.length > guestRemainingQuestions
-        ) {
-          sessionQuestions = sessionQuestions.slice(0, guestRemainingQuestions);
-        }
-      }
-      setQuestions(sessionQuestions);
+
       setSavedIds(new Set(savedList));
-      setCurrentIndex(0);
-      setSelectedOptionIds({});
-      startTimeRef.current = Date.now();
-      setElapsedSeconds(0);
+
+      if (sessionRes.status === 'limit_reached') {
+        onGuestLimitReached(sessionRes.reason);
+        return;
+      }
+
+      if (sessionRes.status === 'empty') {
+        setSession(null);
+        setQuestions([]);
+        setIsEmpty(true);
+        return;
+      }
+
+      hydrateSession(sessionRes.session);
     } catch (err) {
       setError(
         err instanceof Error
@@ -102,19 +206,135 @@ export function QuizPage({
     } finally {
       setLoading(false);
     }
-  }, [config, guestRemainingQuestions, isGuest]);
+  }, [config, hydrateSession, initialSession, onGuestLimitReached]);
 
   useEffect(() => {
-    void loadQuestions();
-  }, [loadQuestions]);
+    void initSession();
+  }, [initSession]);
 
+  // Kutilayotgan javoblarni serverga qayta yuborish
+  const flushPendingAnswers = useCallback(async (): Promise<QuizResultData | null> => {
+    if (!attemptId) return null;
+    const entries = Object.entries(pendingSyncRef.current);
+    if (entries.length === 0) return null;
+
+    setSyncingPending(true);
+    setSyncError(null);
+    const stillFailed: Record<string, string> = {};
+
+    for (const [qId, optId] of entries) {
+      try {
+        const res = await submitServerSessionAnswer({
+          attemptId,
+          questionId: qId,
+          selectedOptionId: optId,
+          currentIndex,
+        });
+        if (res.status === 'expired_finished') {
+          setPendingSync({});
+          setSyncingPending(false);
+          return res.result;
+        }
+        if (res.status === 'saved' && res.mode === 'learning') {
+          setFeedbackMap((prev) => ({ ...prev, [qId]: res.feedback }));
+        }
+      } catch {
+        stillFailed[qId] = optId;
+      }
+    }
+
+    setPendingSync(stillFailed);
+    setSyncingPending(false);
+
+    if (Object.keys(stillFailed).length > 0) {
+      setSyncError(
+        "Internet aloqasi uzilgan. Javoblaringiz brauzerda saqlab turilibdi — ulanish tiklangach qayta yuboring."
+      );
+    }
+    return null;
+  }, [attemptId, currentIndex]);
+
+  // Internet tiklanganda avtomatik sinxronizatsiya
   useEffect(() => {
-    if (loading || error || questions.length === 0) return;
+    if (!isOffline && Object.keys(pendingSyncRef.current).length > 0) {
+      void flushPendingAnswers().then((expiredResult) => {
+        if (expiredResult) onFinish(expiredResult);
+      });
+    }
+  }, [isOffline, flushPendingAnswers, onFinish]);
+
+  const handleFinish = useCallback(
+    async (timedOut = false) => {
+      if (!attemptId || submitting) return;
+      setSubmitting(true);
+      setFinishError(null);
+
+      try {
+        // Avval internet uzilishi sababli yuborilmay qolgan javoblarni jo'natamiz
+        const expiredDuringFlush = await flushPendingAnswers();
+        if (expiredDuringFlush) {
+          onFinish(expiredDuringFlush);
+          return;
+        }
+
+        if (Object.keys(pendingSyncRef.current).length > 0 && !timedOut) {
+          setFinishError(
+            "Ba'zi javoblar internet yo'qligi sababli serverga yetib bormadi. Internetni tekshirib qayta urinib ko'ring."
+          );
+          setSubmitting(false);
+          return;
+        }
+
+        const resultData = await finishServerTestSession(attemptId, timedOut, config);
+        onFinish(resultData);
+      } catch (err) {
+        setFinishError(
+          err instanceof Error
+            ? err.message
+            : "Testni yakunlab bo'lmadi. Internetni tekshirib qayta urinib ko'ring."
+        );
+        if (timedOut) {
+          autoFinishTriggeredRef.current = false;
+        }
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [attemptId, config, flushPendingAnswers, onFinish, submitting]
+  );
+
+  // Taymer ishlashi (imtihonda teskari sanoq va nolga tushganda avtomatik yakunlash)
+  useEffect(() => {
+    if (loading || error || !session || questions.length === 0) return;
+
     const timer = window.setInterval(() => {
-      setElapsedSeconds(Math.floor((Date.now() - startTimeRef.current) / 1000));
-    }, 1000);
+      if (deadlineMsRef.current !== null) {
+        const secsLeft = Math.max(0, Math.ceil((deadlineMsRef.current - Date.now()) / 1000));
+        setRemainingSeconds(secsLeft);
+        if (secsLeft <= 0 && !autoFinishTriggeredRef.current) {
+          autoFinishTriggeredRef.current = true;
+          void handleFinish(true);
+        }
+      } else {
+        setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startBaseMsRef.current) / 1000)));
+      }
+    }, 500);
+
     return () => window.clearInterval(timer);
-  }, [loading, error, questions.length]);
+  }, [loading, error, session, questions.length, handleFinish]);
+
+  const goToIndex = useCallback(
+    (nextIndex: number) => {
+      const clamped = Math.min(Math.max(0, nextIndex), Math.max(0, questions.length - 1));
+      setCurrentIndex(clamped);
+      if (attemptId) {
+        void updateServerSessionProgress(attemptId, clamped).catch(() => {
+          // progress sinxronizatsiyasi muhim emas, foydalanuvchini to'xtatmaymiz
+        });
+      }
+    },
+    [attemptId, questions.length]
+  );
 
   const currentQuestion = questions[currentIndex];
   const answeredCount = Object.keys(selectedOptionIds).length;
@@ -125,21 +345,66 @@ export function QuizPage({
   const currentSelectedOptionId = currentQuestion
     ? selectedOptionIds[currentQuestion.id]
     : undefined;
-  const currentSelectedOption = currentQuestion?.question_options.find(
-    (opt) => opt.id === currentSelectedOptionId
-  );
-  const isCurrentAnswered = Boolean(currentSelectedOptionId);
-  const showLearningFeedback = isLearning && isCurrentAnswered;
+  const currentFeedback = currentQuestion ? feedbackMap[currentQuestion.id] : undefined;
+  const showLearningFeedback = isLearning && Boolean(currentFeedback);
 
-  const handleSelectOption = (questionId: string, optionId: string) => {
-    if (submitting) return;
-    // O'rganish rejimida javob tanlangach izoh ochiladi, shuning uchun qayta o'zgartirilmaydi
-    if (isLearning && selectedOptionIds[questionId]) return;
+  const handleSelectOption = async (questionId: string, optionId: string) => {
+    if (!attemptId || submitting) return;
+    // O'rganish rejimida javob serverda tekshirilgach qayta o'zgartirilmaydi
+    if (isLearning && (feedbackMap[questionId] || checkingQuestionId === questionId)) return;
 
+    setSyncError(null);
     setSelectedOptionIds((prev) => ({
       ...prev,
       [questionId]: optionId,
     }));
+
+    if (isLearning) {
+      setCheckingQuestionId(questionId);
+    }
+
+    try {
+      const res = await submitServerSessionAnswer({
+        attemptId,
+        questionId,
+        selectedOptionId: optionId,
+        currentIndex,
+      });
+
+      if (res.status === 'expired_finished') {
+        onFinish(res.result);
+        return;
+      }
+
+      if (res.status === 'saved' && res.mode === 'learning') {
+        setFeedbackMap((prev) => ({
+          ...prev,
+          [questionId]: res.feedback,
+        }));
+      }
+
+      setPendingSync((prev) => {
+        if (!(questionId in prev)) return prev;
+        const copy = { ...prev };
+        delete copy[questionId];
+        return copy;
+      });
+    } catch {
+      // Tarmoq uzilgan bo'lsa tanlovni yo'qotmaymiz
+      setPendingSync((prev) => ({
+        ...prev,
+        [questionId]: optionId,
+      }));
+      setSyncError(
+        isLearning
+          ? "Internet aloqasi uzilgan. Javobni tekshirish uchun qayta yuborish tugmasini bosing."
+          : "Internet aloqasi uzilgan. Javobingiz saqlab turilibdi — ulanish tiklangach avtomatik yuboriladi."
+      );
+    } finally {
+      if (isLearning) {
+        setCheckingQuestionId(null);
+      }
+    }
   };
 
   const handleToggleSave = async (questionId: string) => {
@@ -148,7 +413,6 @@ export function QuizPage({
     setSaveFeedbackError(null);
     setSavingQuestionId(questionId);
 
-    // Optimist yangilash
     setSavedIds((prev) => {
       const next = new Set(prev);
       if (currentlySaved) next.delete(questionId);
@@ -160,7 +424,6 @@ export function QuizPage({
       await toggleSavedQuestion(questionId, currentlySaved);
       onSavedChange();
     } catch (err) {
-      // Xato bo'lsa avvalgi holatga qaytaramiz
       setSavedIds((prev) => {
         const next = new Set(prev);
         if (currentlySaved) next.add(questionId);
@@ -175,70 +438,49 @@ export function QuizPage({
     }
   };
 
-  const handleFinish = async () => {
-    if (!allAnswered || submitting) return;
-    setSubmitting(true);
-
-    const answersPayload: AttemptAnswerPayload[] = [];
-    let correctCount = 0;
-
-    for (const q of questions) {
-      const selectedId = selectedOptionIds[q.id];
-      const chosenOption = q.question_options.find((opt) => opt.id === selectedId);
-      const isCorrect = Boolean(chosenOption?.is_correct);
-      if (isCorrect) correctCount += 1;
-
-      answersPayload.push({
-        question_id: q.id,
-        selected_option_id: selectedId ?? '',
-        selected_label: chosenOption?.option_label ?? '',
-        is_correct: isCorrect,
-      });
+  const handleExitClick = () => {
+    if (!session || questions.length === 0) {
+      onPauseExit();
+      return;
     }
-
-    const totalQuestions = questions.length;
-    const wrongCount = totalQuestions - correctCount;
-    const percentage = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
-    const passed = percentage >= 90 || (totalQuestions <= 10 && percentage >= 75);
-    const durationSeconds = Math.max(1, Math.floor((Date.now() - startTimeRef.current) / 1000));
-
-    let attemptId: string | null = null;
-    let savedToSupabase = false;
-    let saveError: string | null = null;
-
-    try {
-      attemptId = await saveTestAttempt({
-        config,
-        totalQuestions,
-        correctCount,
-        wrongCount,
-        durationSeconds,
-        passed,
-        answers: answersPayload,
-      });
-      savedToSupabase = true;
-    } catch (err) {
-      saveError =
-        err instanceof Error ? err.message : "Natijani bazaga yozishda xato yuz berdi.";
-    } finally {
-      setSubmitting(false);
-    }
-
-    onFinish({
-      config,
-      attemptId,
-      savedToSupabase,
-      saveError,
-      totalQuestions,
-      correctCount,
-      wrongCount,
-      percentage,
-      durationSeconds,
-      passed,
-      questions,
-      selectedOptionIds,
-    });
+    setShowExitModal(true);
   };
+
+  const handlePauseAndLeave = () => {
+    if (attemptId) {
+      void updateServerSessionProgress(attemptId, currentIndex).catch(() => {});
+    }
+    setShowExitModal(false);
+    onPauseExit();
+  };
+
+  const handleAbandonAndLeave = async () => {
+    if (!attemptId || abandoning) return;
+    setAbandoning(true);
+    try {
+      const res = await abandonServerTestSession(attemptId);
+      setShowExitModal(false);
+      if (res.status === 'expired_finished') {
+        onFinish(res.result);
+        return;
+      }
+      onAbandonExit();
+    } catch (err) {
+      setSyncError(
+        err instanceof Error
+          ? err.message
+          : "Sessiyani to'xtatib bo'lmadi. Internetni tekshiring."
+      );
+      setShowExitModal(false);
+    } finally {
+      setAbandoning(false);
+    }
+  };
+
+  const pendingCount = Object.keys(pendingSync).length;
+  const isTimerDanger = remainingSeconds !== null && remainingSeconds <= 60;
+  const isTimerWarning =
+    remainingSeconds !== null && remainingSeconds > 60 && remainingSeconds <= 180;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -253,7 +495,8 @@ export function QuizPage({
         <div className="mx-auto flex h-full w-full max-w-[760px] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-4">
           <button
             type="button"
-            onClick={onExit}
+            onClick={handleExitClick}
+            disabled={submitting}
             className="btn-secondary inline-flex h-10 shrink-0 cursor-pointer items-center gap-1 rounded-xl px-2.5 text-sm font-semibold sm:px-3"
           >
             <X className="h-4 w-4" />
@@ -283,16 +526,36 @@ export function QuizPage({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {/* Imtihon teskari taymeri (telefonda ham ko'rinadi) yoki o'tgan vaqt */}
             <span
-              className="hidden items-center gap-1 rounded-lg border px-2 py-1 text-xs font-semibold tabular-nums sm:inline-flex"
-              style={{
-                backgroundColor: 'var(--fon)',
-                borderColor: 'var(--chegara)',
-                color: 'var(--matn-ikkinchi)',
-              }}
+              className={`items-center gap-1 rounded-lg border px-2 py-1 text-xs font-bold tabular-nums ${
+                remainingSeconds !== null ? 'inline-flex' : 'hidden sm:inline-flex'
+              }`}
+              style={
+                isTimerDanger
+                  ? {
+                      backgroundColor: 'var(--xato-fon)',
+                      borderColor: 'var(--xato-chegara)',
+                      color: 'var(--xato)',
+                    }
+                  : isTimerWarning
+                    ? {
+                        backgroundColor: 'var(--urgu-fon)',
+                        borderColor: 'var(--urgu-chegara)',
+                        color: 'var(--urgu)',
+                      }
+                    : {
+                        backgroundColor: 'var(--fon)',
+                        borderColor: 'var(--chegara)',
+                        color: 'var(--matn-ikkinchi)',
+                      }
+              }
+              title={remainingSeconds !== null ? t('Qolgan vaqt') : t("Sarflangan vaqt")}
             >
               <Clock className="h-3.5 w-3.5" />
-              {formatSeconds(elapsedSeconds)}
+              {remainingSeconds !== null
+                ? formatSeconds(remainingSeconds)
+                : formatSeconds(elapsedSeconds)}
             </span>
 
             <ScriptSwitcher compact />
@@ -314,6 +577,76 @@ export function QuizPage({
       </header>
 
       <main className="mx-auto flex w-full max-w-[760px] flex-1 flex-col gap-5 px-4 py-5 sm:py-6">
+        {/* Tarmoq uzilishi yoki sinxronizatsiya ogohlantirishi */}
+        {(isOffline || syncError || pendingCount > 0) && (
+          <div
+            className="flex flex-col justify-between gap-2.5 rounded-xl border px-4 py-3 text-sm sm:flex-row sm:items-center"
+            style={{
+              backgroundColor: 'var(--urgu-fon)',
+              borderColor: 'var(--urgu-chegara)',
+            }}
+          >
+            <div className="flex items-start gap-2">
+              <WifiOff className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--urgu)' }} />
+              <span>
+                {isOffline
+                  ? t(
+                      "Internet aloqasi uzildi. Tanlangan javoblaringiz saqlanib turibdi, ulanish tiklangach yuboriladi."
+                    )
+                  : t(
+                      syncError ??
+                        `${pendingCount} ta javob hali serverga yuborilmadi. Qayta yuborishni bosing.`
+                    )}
+              </span>
+            </div>
+            {pendingCount > 0 && (
+              <button
+                type="button"
+                disabled={syncingPending || isOffline}
+                onClick={() =>
+                  void flushPendingAnswers().then((expiredResult) => {
+                    if (expiredResult) onFinish(expiredResult);
+                  })
+                }
+                className="btn-secondary inline-flex min-h-[36px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold"
+              >
+                {syncingPending ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-3.5 w-3.5" />
+                )}
+                {t('Qayta yuborish')}
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Yakunlash xatosi */}
+        {finishError && (
+          <div
+            className="flex flex-col justify-between gap-2.5 rounded-xl border px-4 py-3 text-sm sm:flex-row sm:items-center"
+            style={{
+              backgroundColor: 'var(--xato-fon)',
+              borderColor: 'var(--xato-chegara)',
+              color: 'var(--xato)',
+            }}
+          >
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{t(finishError)}</span>
+            </div>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => void handleFinish(remainingSeconds === 0)}
+              className="btn-secondary inline-flex min-h-[36px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              {t('Qayta urinish')}
+            </button>
+          </div>
+        )}
+
         {/* Yuklanmoqda holati */}
         {loading && (
           <div className="surface-card flex flex-col gap-4 rounded-2xl p-5 sm:p-6">
@@ -367,7 +700,7 @@ export function QuizPage({
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
-                onClick={() => void loadQuestions()}
+                onClick={() => void initSession()}
                 className="btn-primary inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl px-5 text-sm font-semibold"
               >
                 <RefreshCw className="h-4 w-4" />
@@ -375,7 +708,7 @@ export function QuizPage({
               </button>
               <button
                 type="button"
-                onClick={onExit}
+                onClick={onPauseExit}
                 className="btn-secondary inline-flex min-h-[44px] cursor-pointer items-center rounded-xl px-5 text-sm font-semibold"
               >
                 {t('Orqaga qaytish')}
@@ -385,16 +718,26 @@ export function QuizPage({
         )}
 
         {/* Bo'sh ro'yxat holati */}
-        {!loading && !error && questions.length === 0 && (
+        {!loading && !error && (isEmpty || questions.length === 0) && (
           <div className="surface-card flex flex-col items-center gap-3 rounded-2xl p-8 text-center">
-            <BookOpen className="h-8 w-8" style={{ color: 'var(--matn-ikkinchi)' }} />
-            <h2 className="text-lg font-bold">{t("Bu bo'limda savollar topilmadi")}</h2>
+            {config.filterType === 'mistakes' ? (
+              <CheckCircle2 className="h-8 w-8" style={{ color: 'var(--muvaffaqiyat)' }} />
+            ) : (
+              <BookOpen className="h-8 w-8" style={{ color: 'var(--matn-ikkinchi)' }} />
+            )}
+            <h2 className="text-lg font-bold">
+              {config.filterType === 'mistakes'
+                ? t("Hali xato qilingan savollar yo'q — ajoyib natija!")
+                : config.filterType === 'saved'
+                  ? t("Hali saqlangan savollar yo'q")
+                  : t("Bu bo'limda savollar topilmadi")}
+            </h2>
             <p className="max-w-[42ch] text-sm" style={{ color: 'var(--matn-ikkinchi)' }}>
-              {t("Boshqa test turini tanlab mashqni davom ettiring.")}
+              {t("Boshqa test turini yoki qiyinlik darajasini tanlab mashqni davom ettiring.")}
             </p>
             <button
               type="button"
-              onClick={onExit}
+              onClick={onPauseExit}
               className="btn-primary mt-1 inline-flex min-h-[46px] cursor-pointer items-center rounded-xl px-6 text-sm font-semibold"
             >
               {t('Orqaga qaytish')}
@@ -407,7 +750,7 @@ export function QuizPage({
           <>
             {/* Rejim va bo'lim meta satri */}
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span
                   className="rounded-full px-2.5 py-1"
                   style={
@@ -422,9 +765,13 @@ export function QuizPage({
                         }
                   }
                 >
-                  {isLearning ? t("O'rganish rejimi") : t('Imtihon rejimi')}
+                  {isLearning
+                    ? t("O'rganish rejimi")
+                    : session?.attempt.exam_subtype === 'custom'
+                      ? t('Erkin imtihon')
+                      : t('Rasmiy imtihon')}
                 </span>
-                <span style={{ color: 'var(--matn-ikkinchi)' }}>{t(config.title)}</span>
+                <span style={{ color: 'var(--matn-ikkinchi)' }}>{t(sessionTitle)}</span>
               </div>
               <span style={{ color: 'var(--matn-ikkinchi)' }}>
                 {t(`Belgilandi: ${answeredCount} / ${questions.length}`)}
@@ -438,11 +785,8 @@ export function QuizPage({
             >
               {questions.map((q, idx) => {
                 const isActive = idx === currentIndex;
-                const chosenId = selectedOptionIds[q.id];
-                const isAnswered = Boolean(chosenId);
-                const chosenOption = isAnswered
-                  ? q.question_options.find((o) => o.id === chosenId)
-                  : undefined;
+                const isAnswered = Boolean(selectedOptionIds[q.id]);
+                const fb = feedbackMap[q.id];
 
                 let style: React.CSSProperties;
                 if (isActive) {
@@ -451,8 +795,8 @@ export function QuizPage({
                     borderColor: 'var(--asosiy)',
                     color: '#FFFFFF',
                   };
-                } else if (isLearning && isAnswered && chosenOption) {
-                  style = chosenOption.is_correct
+                } else if (isLearning && fb) {
+                  style = fb.is_correct
                     ? {
                         backgroundColor: 'var(--muvaffaqiyat-fon)',
                         borderColor: 'var(--muvaffaqiyat-chegara)',
@@ -481,7 +825,7 @@ export function QuizPage({
                   <button
                     key={q.id}
                     type="button"
-                    onClick={() => setCurrentIndex(idx)}
+                    onClick={() => goToIndex(idx)}
                     className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border text-xs font-bold tabular-nums transition-colors sm:h-9 sm:w-9 sm:text-sm"
                     style={style}
                   >
@@ -502,39 +846,41 @@ export function QuizPage({
                     {t(`${currentIndex + 1}-savol · ${currentQuestion.topic_title}`)}
                   </span>
 
-                  {/* Savolni saqlash tugmasi */}
-                  <button
-                    type="button"
-                    disabled={savingQuestionId === currentQuestion.id}
-                    onClick={() => void handleToggleSave(currentQuestion.id)}
-                    aria-pressed={savedIds.has(currentQuestion.id)}
-                    className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors"
-                    style={
-                      savedIds.has(currentQuestion.id)
-                        ? {
-                            backgroundColor: 'var(--urgu-fon)',
-                            borderColor: 'var(--urgu-chegara)',
-                            color: 'var(--urgu)',
-                          }
-                        : {
-                            backgroundColor: 'var(--fon)',
-                            borderColor: 'var(--chegara)',
-                            color: 'var(--matn-ikkinchi)',
-                          }
-                    }
-                  >
-                    {savingQuestionId === currentQuestion.id ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Bookmark
-                        className="h-3.5 w-3.5"
-                        fill={savedIds.has(currentQuestion.id) ? 'currentColor' : 'none'}
-                      />
-                    )}
-                    <span>
-                      {savedIds.has(currentQuestion.id) ? t('Saqlangan') : t('Saqlash')}
-                    </span>
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    {/* Savolni saqlash tugmasi */}
+                    <button
+                      type="button"
+                      disabled={savingQuestionId === currentQuestion.id}
+                      onClick={() => void handleToggleSave(currentQuestion.id)}
+                      aria-pressed={savedIds.has(currentQuestion.id)}
+                      className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors"
+                      style={
+                        savedIds.has(currentQuestion.id)
+                          ? {
+                              backgroundColor: 'var(--urgu-fon)',
+                              borderColor: 'var(--urgu-chegara)',
+                              color: 'var(--urgu)',
+                            }
+                          : {
+                              backgroundColor: 'var(--fon)',
+                              borderColor: 'var(--chegara)',
+                              color: 'var(--matn-ikkinchi)',
+                            }
+                      }
+                    >
+                      {savingQuestionId === currentQuestion.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Bookmark
+                          className="h-3.5 w-3.5"
+                          fill={savedIds.has(currentQuestion.id) ? 'currentColor' : 'none'}
+                        />
+                      )}
+                      <span>
+                        {savedIds.has(currentQuestion.id) ? t('Saqlangan') : t('Saqlash')}
+                      </span>
+                    </button>
+                  </div>
                 </div>
 
                 {saveFeedbackError && (
@@ -567,7 +913,9 @@ export function QuizPage({
               >
                 {currentQuestion.question_options.map((option) => {
                   const isSelected = currentSelectedOptionId === option.id;
-                  const isOptionCorrect = option.is_correct;
+                  const isOptionCorrect =
+                    showLearningFeedback && currentFeedback?.correct_option_id === option.id;
+                  const isChecking = checkingQuestionId === currentQuestion.id && isSelected;
 
                   let cardStyle: React.CSSProperties;
                   let badgeStyle: React.CSSProperties;
@@ -631,8 +979,8 @@ export function QuizPage({
                       type="button"
                       role="radio"
                       aria-checked={isSelected}
-                      disabled={showLearningFeedback}
-                      onClick={() => handleSelectOption(currentQuestion.id, option.id)}
+                      disabled={showLearningFeedback || checkingQuestionId === currentQuestion.id}
+                      onClick={() => void handleSelectOption(currentQuestion.id, option.id)}
                       className={`flex min-h-[54px] w-full items-center gap-3.5 rounded-xl border-[1.5px] px-4 py-3 text-left transition-all ${
                         showLearningFeedback ? 'cursor-default' : 'cursor-pointer'
                       }`}
@@ -647,6 +995,12 @@ export function QuizPage({
                       <span className="flex-1 text-[15px] leading-snug font-medium sm:text-base">
                         {t(option.option_text)}
                       </span>
+                      {isChecking && (
+                        <Loader2
+                          className="h-5 w-5 shrink-0 animate-spin"
+                          style={{ color: 'var(--asosiy-matn)' }}
+                        />
+                      )}
                       {showLearningFeedback && isOptionCorrect && (
                         <CheckCircle2
                           className="h-5 w-5 shrink-0"
@@ -656,7 +1010,7 @@ export function QuizPage({
                       {showLearningFeedback && isSelected && !isOptionCorrect && (
                         <XCircle className="h-5 w-5 shrink-0" style={{ color: 'var(--xato)' }} />
                       )}
-                      {!showLearningFeedback && isSelected && (
+                      {!showLearningFeedback && !isChecking && isSelected && (
                         <CheckCircle2
                           className="h-5 w-5 shrink-0"
                           style={{ color: 'var(--asosiy-matn)' }}
@@ -667,8 +1021,8 @@ export function QuizPage({
                 })}
               </div>
 
-              {/* O'rganish rejimida darhol ochiladigan YHQ qoida izohi bloki */}
-              {showLearningFeedback && (
+              {/* O'rganish rejimida serverdan kelgan YHQ qoida izohi bloki */}
+              {showLearningFeedback && currentFeedback && (
                 <div
                   className="rounded-xl border border-l-4 p-4"
                   style={{
@@ -688,7 +1042,7 @@ export function QuizPage({
                     <span
                       className="rounded-full px-2.5 py-0.5 text-xs font-bold"
                       style={
-                        currentSelectedOption?.is_correct
+                        currentFeedback.is_correct
                           ? {
                               backgroundColor: 'var(--muvaffaqiyat-fon)',
                               color: 'var(--muvaffaqiyat)',
@@ -699,23 +1053,49 @@ export function QuizPage({
                             }
                       }
                     >
-                      {currentSelectedOption?.is_correct
-                        ? t("To'g'ri javob!")
-                        : t("Noto'g'ri javob")}
+                      {currentFeedback.is_correct ? t("To'g'ri javob!") : t("Noto'g'ri javob")}
                     </span>
                   </div>
 
                   <p className="mt-2 text-sm leading-relaxed sm:text-[15px]">
-                    {t(currentQuestion.explanation_text)}
+                    {t(currentFeedback.explanation_text)}
                   </p>
                   <p
                     className="mt-2 text-xs font-medium"
                     style={{ color: 'var(--matn-ikkinchi)' }}
                   >
-                    {t(`Manba: ${currentQuestion.rule_reference}`)}
+                    {t(`Manba: ${currentFeedback.rule_reference}`)}
                   </p>
                 </div>
               )}
+
+              {/* Savol tagida "Xato haqida xabar berish" tugmasi (dizayn-tz.md 3-ekran) */}
+              <div
+                className="flex items-center justify-between border-t pt-3"
+                style={{ borderColor: 'var(--chegara)' }}
+              >
+                <span className="text-xs" style={{ color: 'var(--matn-ikkinchi)' }}>
+                  {t("Savolda xatolik ko'rdingizmi?")}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setReportTarget({
+                      id: currentQuestion.id,
+                      label: `${currentIndex + 1}-savol · ${currentQuestion.topic_title}`,
+                    })
+                  }
+                  className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors"
+                  style={{
+                    backgroundColor: 'var(--fon)',
+                    borderColor: 'var(--chegara)',
+                    color: 'var(--matn-ikkinchi)',
+                  }}
+                >
+                  <Flag className="h-3.5 w-3.5" />
+                  <span>{t('Xato haqida xabar berish')}</span>
+                </button>
+              </div>
             </section>
 
             {/* Pastki boshqaruv tugmalari */}
@@ -724,7 +1104,7 @@ export function QuizPage({
                 <button
                   type="button"
                   disabled={currentIndex === 0 || submitting}
-                  onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
+                  onClick={() => goToIndex(currentIndex - 1)}
                   className="btn-secondary inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold"
                 >
                   <ChevronLeft className="h-4 w-4" />
@@ -733,9 +1113,7 @@ export function QuizPage({
                 <button
                   type="button"
                   disabled={currentIndex >= questions.length - 1 || submitting}
-                  onClick={() =>
-                    setCurrentIndex((prev) => Math.min(questions.length - 1, prev + 1))
-                  }
+                  onClick={() => goToIndex(currentIndex + 1)}
                   className="btn-secondary inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold"
                 >
                   {t('Keyingi')}
@@ -746,18 +1124,18 @@ export function QuizPage({
               <button
                 type="button"
                 disabled={!allAnswered || submitting}
-                onClick={() => void handleFinish()}
+                onClick={() => void handleFinish(false)}
                 className="btn-primary inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-6 text-base font-semibold sm:w-auto"
                 title={
                   allAnswered
-                    ? t("Javoblarni saqlash va natijani ko'rish")
+                    ? t("Javoblarni serverda tekshirish va natijani ko'rish")
                     : t('Yakunlash uchun barcha savollarga javob belgilang')
                 }
               >
                 {submitting ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    {t('Saqlanmoqda...')}
+                    {t('Tekshirilmoqda...')}
                   </>
                 ) : allAnswered ? (
                   t('Testni yakunlash')
@@ -769,6 +1147,103 @@ export function QuizPage({
           </>
         )}
       </main>
+
+      {/* Chiqish / Tugallanmagan tasdiqlash oynasi */}
+      {showExitModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ backgroundColor: 'rgba(17, 22, 31, 0.6)' }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="exit-modal-title"
+          onClick={() => {
+            if (!abandoning) setShowExitModal(false);
+          }}
+        >
+          <div
+            className="surface-card flex w-full max-w-[460px] flex-col gap-4 rounded-2xl p-5 sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                  style={{
+                    backgroundColor: 'var(--urgu-fon)',
+                    color: 'var(--urgu)',
+                  }}
+                >
+                  <AlertTriangle className="h-5 w-5" />
+                </span>
+                <h2 id="exit-modal-title" className="text-lg font-extrabold">
+                  {isLearning ? t("Mashqdan chiqasizmi?") : t("Imtihondan chiqasizmi?")}
+                </h2>
+              </div>
+              <button
+                type="button"
+                disabled={abandoning}
+                onClick={() => setShowExitModal(false)}
+                className="btn-secondary flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl"
+                aria-label={t('Yopish')}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="text-sm leading-relaxed" style={{ color: 'var(--matn-ikkinchi)' }}>
+              {isLearning
+                ? t(
+                    "\"Saqlab chiqish\" ni tanlasangiz, keyinroq aynan shu savoldan davom ettira olasiz. \"To'xtatish\" esa mashqni tugallanmagan deb yopadi."
+                  )
+                : t(
+                    "\"Keyinroq davom ettirish\" ni tanlasangiz, vaqt tugaguncha qaytib davom ettira olasiz (vaqt o'tsa avtomatik yakunlanadi). \"Imtihonni to'xtatish\" esa urinishni \"Tugallanmagan\" deb saqlaydi va umumiy foizingizga ta'sir qilmaydi."
+                  )}
+            </p>
+
+            <div className="flex flex-col gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={abandoning}
+                onClick={() => setShowExitModal(false)}
+                className="btn-primary inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-xl px-4 text-sm font-semibold"
+              >
+                {isLearning ? t("O'rganishga qaytish") : t('Imtihonga qaytish')}
+              </button>
+
+              <button
+                type="button"
+                disabled={abandoning}
+                onClick={handlePauseAndLeave}
+                className="btn-secondary inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-xl px-4 text-sm font-semibold"
+              >
+                {isLearning ? t('Saqlab chiqish (keyin davom etaman)') : t('Keyinroq davom ettirish')}
+              </button>
+
+              <button
+                type="button"
+                disabled={abandoning}
+                onClick={() => void handleAbandonAndLeave()}
+                className="btn-secondary inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"
+                style={{ color: 'var(--xato)' }}
+              >
+                {abandoning && <Loader2 className="h-4 w-4 animate-spin" />}
+                {isLearning
+                  ? t("Mashqni to'xtatish (Tugallanmagan)")
+                  : t("Imtihonni to'xtatish (Tugallanmagan)")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Xato haqida xabar berish oynasi */}
+      {reportTarget && (
+        <QuestionReportModal
+          questionId={reportTarget.id}
+          questionLabel={reportTarget.label}
+          onClose={() => setReportTarget(null)}
+        />
+      )}
     </div>
   );
 }

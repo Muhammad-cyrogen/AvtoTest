@@ -4,8 +4,10 @@ import {
   Bookmark,
   BookOpen,
   ChevronRight,
+  Clock,
   Image,
   Layers,
+  Loader2,
   LogIn,
   Play,
   RefreshCw,
@@ -13,11 +15,13 @@ import {
   ShieldCheck,
   Shuffle,
   Signpost,
+  SlidersHorizontal,
+  XCircle,
 } from 'lucide-react';
 import { useScript } from '../context/ScriptContext';
 import { isSupabaseConfigured } from '../lib/supabase';
 import type { GuestUsage } from '../types/auth';
-import type { DashboardStats, TestFilterType } from '../types/quiz';
+import type { ActiveSessionData, DashboardStats, TestFilterType } from '../types/quiz';
 
 interface HomePageProps {
   stats: DashboardStats | null;
@@ -25,10 +29,22 @@ interface HomePageProps {
   error: string | null;
   isAuthenticated: boolean;
   guestUsage: GuestUsage | null;
+  activeSession: ActiveSessionData | null;
+  abandoningSession?: boolean;
   onRetryLoad: () => void;
   onStartQuickExam: () => void;
+  onOpenCustomExam: () => void;
   onOpenFilter: (filterType: TestFilterType) => void;
   onOpenAuth: (mode?: 'signin' | 'signup') => void;
+  onResumeActiveSession: () => void;
+  onAbandonActiveSession: () => void;
+}
+
+function formatRemaining(seconds: number | null): string {
+  if (seconds === null) return '';
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
 export function HomePage({
@@ -37,10 +53,15 @@ export function HomePage({
   error,
   isAuthenticated,
   guestUsage,
+  activeSession,
+  abandoningSession = false,
   onRetryLoad,
   onStartQuickExam,
+  onOpenCustomExam,
   onOpenFilter,
   onOpenAuth,
+  onResumeActiveSession,
+  onAbandonActiveSession,
 }: HomePageProps) {
   const { t } = useScript();
 
@@ -117,8 +138,80 @@ export function HomePage({
     danger: { bg: 'var(--xato-fon)', color: 'var(--xato)' },
   };
 
+  const activeAnsweredCount = activeSession ? Object.keys(activeSession.answers).length : 0;
+
   return (
     <main className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-9">
+      {/* Uzilishdan davom ettirish banneri (faol 'boshlandi' sessiya mavjud bo'lsa) */}
+      {activeSession && (
+        <section
+          className="flex flex-col justify-between gap-4 rounded-2xl border border-l-4 p-4 sm:flex-row sm:items-center sm:p-5"
+          style={{
+            backgroundColor: 'var(--asosiy-yumshoq)',
+            borderColor: 'var(--asosiy)',
+            borderLeftColor: 'var(--asosiy)',
+          }}
+        >
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className="rounded-full px-2.5 py-0.5 text-xs font-bold"
+                style={{
+                  backgroundColor: 'var(--asosiy)',
+                  color: '#FFFFFF',
+                }}
+              >
+                {activeSession.attempt.mode === 'exam'
+                  ? t('Faol imtihon')
+                  : t("Tugallanmagan mashq")}
+              </span>
+              {activeSession.attempt.remaining_seconds !== null && (
+                <span
+                  className="inline-flex items-center gap-1 text-xs font-bold tabular-nums"
+                  style={{ color: 'var(--asosiy-matn)' }}
+                >
+                  <Clock className="h-3.5 w-3.5" />
+                  {t(`Qolgan vaqt: ${formatRemaining(activeSession.attempt.remaining_seconds)}`)}
+                </span>
+              )}
+            </div>
+            <h2 className="text-base font-extrabold sm:text-lg">
+              {t(activeSession.attempt.title)}
+            </h2>
+            <p className="text-xs sm:text-sm" style={{ color: 'var(--matn-ikkinchi)' }}>
+              {t(
+                `${activeAnsweredCount} / ${activeSession.attempt.total_questions} savol belgilangan. To'xtagan joyingizdan davom ettiring.`
+              )}
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:shrink-0">
+            <button
+              type="button"
+              onClick={onResumeActiveSession}
+              disabled={abandoningSession}
+              className="btn-primary inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold"
+            >
+              <Play className="h-4 w-4 fill-current" />
+              {t('Davom ettirish')}
+            </button>
+            <button
+              type="button"
+              onClick={onAbandonActiveSession}
+              disabled={abandoningSession}
+              className="btn-secondary inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold"
+            >
+              {abandoningSession ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <XCircle className="h-4 w-4" />
+              )}
+              {t("To'xtatish")}
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* Asosiy kirish kartasi */}
       <section className="surface-card rounded-2xl p-5 sm:p-8">
         <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-[1fr_290px] lg:gap-8">
@@ -147,7 +240,7 @@ export function HomePage({
               )}
             </p>
 
-            <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
               <button
                 type="button"
                 onClick={onStartQuickExam}
@@ -155,6 +248,15 @@ export function HomePage({
               >
                 <Play className="h-[18px] w-[18px] fill-current" />
                 {t('Rasmiy imtihonni boshlash')}
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenCustomExam}
+                className="btn-secondary inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold sm:w-auto"
+              >
+                <SlidersHorizontal className="h-4 w-4" />
+                {t('Erkin imtihon')}
               </button>
 
               <button

@@ -11,14 +11,20 @@ import {
 } from './lib/guestLimit';
 import { AdminGuardPage } from './pages/AdminGuardPage';
 import { AuthPage, type AuthViewMode } from './pages/AuthPage';
-import { CategoriesPage } from './pages/CategoriesPage';
+import { CategoriesPage, type ModeSelection } from './pages/CategoriesPage';
 import { HomePage } from './pages/HomePage';
 import { ProfilePage } from './pages/ProfilePage';
 import { QuizPage } from './pages/QuizPage';
 import { ResultPage } from './pages/ResultPage';
-import { fetchDashboardSummary } from './services/quizService';
+import {
+  abandonServerTestSession,
+  fetchActiveTestSession,
+  fetchDashboardSummary,
+  getStoredActiveAttemptId,
+} from './services/quizService';
 import type { GuestUsage } from './types/auth';
 import type {
+  ActiveSessionData,
   Category,
   DashboardStats,
   QuizConfig,
@@ -31,6 +37,7 @@ type Screen = 'home' | 'categories' | 'quiz' | 'result' | 'auth' | 'profile' | '
 const DEFAULT_EXAM_CONFIG: QuizConfig = {
   filterType: 'mixed',
   mode: 'exam',
+  examSubtype: 'official',
   title: 'Rasmiy imtihon simulyatori',
 };
 
@@ -40,6 +47,7 @@ function screenFromPathname(pathname: string): Screen {
   if (clean === '/profile') return 'profile';
   if (clean === '/admin' || clean.startsWith('/admin/')) return 'admin';
   if (clean === '/categories') return 'categories';
+  if (clean === '/quiz') return 'quiz';
   return 'home';
 }
 
@@ -53,9 +61,25 @@ function pathForScreen(screen: Screen): string {
       return '/admin';
     case 'categories':
       return '/categories';
+    case 'quiz':
+      return '/quiz';
     default:
       return '/';
   }
+}
+
+function configFromActiveSession(session: ActiveSessionData): QuizConfig {
+  const a = session.attempt;
+  return {
+    filterType: a.filter_type,
+    mode: a.mode,
+    examSubtype: a.exam_subtype,
+    categoryId: a.category_id,
+    difficulty: a.difficulty_filter,
+    questionCount: a.total_questions,
+    timeLimitMinutes: a.time_limit_seconds ? Math.round(a.time_limit_seconds / 60) : null,
+    title: a.title,
+  };
 }
 
 export function App() {
@@ -63,13 +87,19 @@ export function App() {
   const { t } = useScript();
   const { isAuthenticated, user, loading: authLoading, isPasswordRecovery } = useAuth();
 
-  const [screen, setScreen] = useState<Screen>(() => screenFromPathname(window.location.pathname));
+  const initialPathScreen = screenFromPathname(window.location.pathname);
+  const [screen, setScreen] = useState<Screen>(initialPathScreen === 'quiz' ? 'home' : initialPathScreen);
   const [authInitialMode, setAuthInitialMode] = useState<AuthViewMode>('signin');
   const [guestLimitReason, setGuestLimitReason] = useState<'exam' | 'questions' | null>(null);
   const postAuthTargetRef = useRef<Screen>('home');
+  const shouldAutoRestoreQuizRef = useRef<boolean>(initialPathScreen === 'quiz');
 
   const [selectedFilter, setSelectedFilter] = useState<TestFilterType>('category');
+  const [categoriesInitialMode, setCategoriesInitialMode] = useState<ModeSelection>('learning');
   const [quizConfig, setQuizConfig] = useState<QuizConfig>(DEFAULT_EXAM_CONFIG);
+  const [resumeSession, setResumeSession] = useState<ActiveSessionData | null>(null);
+  const [activeSessionBanner, setActiveSessionBanner] = useState<ActiveSessionData | null>(null);
+  const [abandoningBanner, setAbandoningBanner] = useState(false);
   const [quizKey, setQuizKey] = useState(0);
   const [result, setResult] = useState<QuizResultData | null>(null);
 
@@ -94,11 +124,16 @@ export function App() {
 
   useEffect(() => {
     const onPopState = () => {
-      setScreen(screenFromPathname(window.location.pathname));
+      const next = screenFromPathname(window.location.pathname);
+      if (next === 'quiz' && !resumeSession) {
+        setScreen('home');
+      } else {
+        setScreen(next);
+      }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+  }, [resumeSession]);
 
   useEffect(() => {
     if (isPasswordRecovery) {
@@ -106,6 +141,42 @@ export function App() {
       navigateTo('auth', true);
     }
   }, [isPasswordRecovery, navigateTo]);
+
+  const checkActiveSession = useCallback(
+    async (allowAutoRestore = false) => {
+      try {
+        const storedId = getStoredActiveAttemptId();
+        const check = await fetchActiveTestSession(storedId);
+
+        if (check.status === 'expired_finished') {
+          setActiveSessionBanner(null);
+          setResumeSession(null);
+          setResult(check.result);
+          navigateTo('result', true);
+          return;
+        }
+
+        if (check.status === 'active') {
+          setActiveSessionBanner(check.session);
+          if (allowAutoRestore) {
+            setResumeSession(check.session);
+            setQuizConfig(configFromActiveSession(check.session));
+            setQuizKey((prev) => prev + 1);
+            navigateTo('quiz', true);
+          }
+          return;
+        }
+
+        setActiveSessionBanner(null);
+        if (allowAutoRestore) {
+          navigateTo('home', true);
+        }
+      } catch {
+        // Faol sessiyani tekshirish xatosi asosiy ekranni bloklamaydi
+      }
+    },
+    [navigateTo]
+  );
 
   const loadDashboard = useCallback(async () => {
     setDashboardLoading(true);
@@ -136,10 +207,18 @@ export function App() {
       setGuestLimitReason(null);
     }
     void loadDashboard();
-  }, [authLoading, isAuthenticated, user?.id, loadDashboard]);
+
+    const shouldRestore = shouldAutoRestoreQuizRef.current;
+    shouldAutoRestoreQuizRef.current = false;
+    void checkActiveSession(shouldRestore);
+  }, [authLoading, isAuthenticated, user?.id, loadDashboard, checkActiveSession]);
 
   const openAuth = useCallback(
-    (mode: AuthViewMode = 'signin', reason: 'exam' | 'questions' | null = null, target: Screen = 'home') => {
+    (
+      mode: AuthViewMode = 'signin',
+      reason: 'exam' | 'questions' | null = null,
+      target: Screen = 'home'
+    ) => {
       setAuthInitialMode(mode);
       setGuestLimitReason(reason);
       postAuthTargetRef.current = target;
@@ -166,31 +245,96 @@ export function App() {
         openAuth('signup', guestUsage.reason ?? 'questions', 'home');
         return;
       }
+      setResumeSession(null);
+      setActiveSessionBanner(null);
       setQuizConfig(config);
       setResult(null);
       setQuizKey((prev) => prev + 1);
-      setScreen('quiz');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      navigateTo('quiz');
     },
-    [guestUsage.limitReached, guestUsage.reason, isAuthenticated, openAuth]
+    [guestUsage.limitReached, guestUsage.reason, isAuthenticated, navigateTo, openAuth]
   );
 
+  const handleResumeSession = useCallback(
+    async (attemptId?: string) => {
+      try {
+        const targetId = attemptId ?? activeSessionBanner?.attempt.id ?? null;
+        const check = await fetchActiveTestSession(targetId);
+
+        if (check.status === 'expired_finished') {
+          setActiveSessionBanner(null);
+          setResumeSession(null);
+          setResult(check.result);
+          navigateTo('result');
+          void loadDashboard();
+          return;
+        }
+
+        if (check.status === 'active') {
+          setResumeSession(check.session);
+          setQuizConfig(configFromActiveSession(check.session));
+          setResult(null);
+          setQuizKey((prev) => prev + 1);
+          navigateTo('quiz');
+          return;
+        }
+
+        setActiveSessionBanner(null);
+      } catch {
+        setActiveSessionBanner(null);
+      }
+    },
+    [activeSessionBanner?.attempt.id, loadDashboard, navigateTo]
+  );
+
+  const handleAbandonActiveBanner = useCallback(async () => {
+    const targetId = activeSessionBanner?.attempt.id;
+    if (!targetId || abandoningBanner) return;
+    setAbandoningBanner(true);
+    try {
+      const res = await abandonServerTestSession(targetId);
+      setActiveSessionBanner(null);
+      setResumeSession(null);
+      if (res.status === 'expired_finished') {
+        setResult(res.result);
+        navigateTo('result');
+      }
+      void loadDashboard();
+    } catch {
+      // ignore
+    } finally {
+      setAbandoningBanner(false);
+    }
+  }, [abandoningBanner, activeSessionBanner?.attempt.id, loadDashboard, navigateTo]);
+
   const openFilter = useCallback(
-    (filterType: TestFilterType) => {
+    (filterType: TestFilterType, initialMode: ModeSelection = 'learning') => {
       setSelectedFilter(filterType);
+      setCategoriesInitialMode(initialMode);
       navigateTo('categories');
     },
     [navigateTo]
   );
 
   const goHome = useCallback(() => {
+    setResumeSession(null);
+    navigateTo('home');
+    void loadDashboard();
+    void checkActiveSession(false);
+  }, [checkActiveSession, loadDashboard, navigateTo]);
+
+  const handleAbandonQuizExit = useCallback(() => {
+    setActiveSessionBanner(null);
+    setResumeSession(null);
     navigateTo('home');
     void loadDashboard();
   }, [loadDashboard, navigateTo]);
 
   const handleFinish = useCallback(
     (data: QuizResultData) => {
-      if (!isAuthenticated) {
+      setActiveSessionBanner(null);
+      setResumeSession(null);
+      if (!isAuthenticated && data.status === 'yakunlandi') {
         const updatedGuest = recordLocalGuestAttempt({
           answeredCount: data.totalQuestions,
           isExam: data.config.mode === 'exam',
@@ -199,11 +343,10 @@ export function App() {
         setGuestUsage(updatedGuest);
       }
       setResult(data);
-      setScreen('result');
+      navigateTo('result', true);
       void loadDashboard();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [isAuthenticated, loadDashboard, stats?.examSettings]
+    [isAuthenticated, loadDashboard, navigateTo, stats?.examSettings]
   );
 
   const handlePracticeMistakes = useCallback(
@@ -224,29 +367,29 @@ export function App() {
     postAuthTargetRef.current = 'home';
     navigateTo(target, true);
     void loadDashboard();
-  }, [loadDashboard, navigateTo]);
+    void checkActiveSession(false);
+  }, [checkActiveSession, loadDashboard, navigateTo]);
 
-  const handleViewAttemptResult = useCallback((attemptResult: QuizResultData) => {
-    setResult(attemptResult);
-    setScreen('result');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  const handleViewAttemptResult = useCallback(
+    (attemptResult: QuizResultData) => {
+      setResult(attemptResult);
+      navigateTo('result');
+    },
+    [navigateTo]
+  );
 
   if (screen === 'quiz') {
-    const remainingQuestions = !isAuthenticated
-      ? Math.max(0, guestUsage.questionLimit - guestUsage.answeredQuestions)
-      : null;
-
     return (
       <QuizPage
         key={quizKey}
         config={quizConfig}
+        initialSession={resumeSession}
         theme={theme}
-        isGuest={!isAuthenticated}
-        guestRemainingQuestions={remainingQuestions}
         onToggleTheme={toggleTheme}
-        onExit={goHome}
+        onPauseExit={goHome}
+        onAbandonExit={handleAbandonQuizExit}
         onFinish={handleFinish}
+        onGuestLimitReached={(reason) => openAuth('signup', reason, 'home')}
         onSavedChange={() => void loadDashboard()}
       />
     );
@@ -269,16 +412,28 @@ export function App() {
           error={dashboardError}
           isAuthenticated={isAuthenticated}
           guestUsage={isAuthenticated ? null : guestUsage}
+          activeSession={activeSessionBanner}
+          abandoningSession={abandoningBanner}
           onRetryLoad={() => void loadDashboard()}
-          onStartQuickExam={() => startQuiz(DEFAULT_EXAM_CONFIG)}
-          onOpenFilter={openFilter}
+          onStartQuickExam={() =>
+            startQuiz({
+              ...DEFAULT_EXAM_CONFIG,
+              questionCount: stats?.examSettings.question_count ?? 20,
+              timeLimitMinutes: stats?.examSettings.time_limit_minutes ?? 25,
+            })
+          }
+          onOpenCustomExam={() => openFilter('mixed', 'custom_exam')}
+          onOpenFilter={(filterType) => openFilter(filterType, 'learning')}
           onOpenAuth={(mode) => openAuth(mode ?? 'signin', null, 'home')}
+          onResumeActiveSession={() => void handleResumeSession()}
+          onAbandonActiveSession={() => void handleAbandonActiveBanner()}
         />
       )}
 
       {screen === 'categories' && (
         <CategoriesPage
           initialFilter={selectedFilter}
+          initialMode={categoriesInitialMode}
           categories={categories}
           stats={stats}
           loading={dashboardLoading}
@@ -324,6 +479,7 @@ export function App() {
             onBack={goHome}
             onStartQuiz={startQuiz}
             onViewAttemptResult={handleViewAttemptResult}
+            onResumeAttempt={(attemptId) => void handleResumeSession(attemptId)}
             onOpenAdmin={openAdmin}
             onSignedOut={goHome}
             onDashboardChanged={() => void loadDashboard()}

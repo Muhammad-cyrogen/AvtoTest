@@ -1,5 +1,11 @@
 export type QuizMode = 'learning' | 'exam';
 
+export type ExamSubtype = 'official' | 'custom';
+
+export type DifficultyLevel = 'all' | 'easy' | 'medium' | 'hard';
+
+export type AttemptStatus = 'boshlandi' | 'yakunlandi' | 'tugallanmagan';
+
 export type TestFilterType =
   | 'mixed'
   | 'category'
@@ -26,7 +32,8 @@ export interface QuestionOption {
   question_id: string;
   option_label: 'A' | 'B' | 'C' | 'D';
   option_text: string;
-  is_correct: boolean;
+  /** Imtihon davomida serverdan yuborilmaydi; faqat test yakunlanganda ochiladi */
+  is_correct?: boolean;
 }
 
 export interface Question {
@@ -35,13 +42,21 @@ export interface Question {
   category_id: string | null;
   topic_title: string;
   question_text: string;
-  explanation_text: string;
-  rule_reference: string;
+  /** Imtihon davomida yuborilmaydi; o'rganishda javobdan keyin, imtihonda yakunda ochiladi */
+  explanation_text?: string;
+  rule_reference?: string;
   illustration_key: string | null;
   image_url: string | null;
   is_road_sign: boolean;
   difficulty: 'easy' | 'medium' | 'hard';
   question_options: QuestionOption[];
+}
+
+export interface LearningFeedback {
+  is_correct: boolean;
+  correct_option_id: string;
+  explanation_text: string;
+  rule_reference: string;
 }
 
 export interface ExamSettings {
@@ -52,6 +67,14 @@ export interface ExamSettings {
   guest_exam_limit: number;
 }
 
+export interface QuestionSummaryMeta {
+  id: string;
+  category_id: string | null;
+  is_road_sign: boolean;
+  has_image: boolean;
+  difficulty: 'easy' | 'medium' | 'hard';
+}
+
 export interface DashboardStats {
   totalQuestions: number;
   topicCount: number;
@@ -60,14 +83,47 @@ export interface DashboardStats {
   mistakesCount: number;
   savedCount: number;
   examSettings: ExamSettings;
+  questionMeta: QuestionSummaryMeta[];
+  mistakeQuestionIds: string[];
+  savedQuestionIds: string[];
 }
 
 export interface QuizConfig {
   filterType: TestFilterType;
   mode: QuizMode;
+  examSubtype?: ExamSubtype | null;
   title: string;
   categoryId?: string | null;
+  difficulty?: DifficultyLevel;
+  questionCount?: number | null;
+  timeLimitMinutes?: number | null;
   questionIds?: string[];
+}
+
+export interface ActiveSessionMeta {
+  id: string;
+  mode: QuizMode;
+  exam_subtype: ExamSubtype | null;
+  filter_type: TestFilterType;
+  category_id: string | null;
+  difficulty_filter: DifficultyLevel;
+  title: string;
+  status: AttemptStatus;
+  total_questions: number;
+  time_limit_seconds: number | null;
+  pass_threshold: number | null;
+  created_at: string;
+  expires_at: string | null;
+  remaining_seconds: number | null;
+  elapsed_seconds: number;
+  current_index: number;
+}
+
+export interface ActiveSessionData {
+  attempt: ActiveSessionMeta;
+  questions: Question[];
+  answers: Record<string, string>;
+  feedback: Record<string, LearningFeedback>;
 }
 
 export interface AttemptAnswerPayload {
@@ -80,6 +136,9 @@ export interface AttemptAnswerPayload {
 export interface QuizResultData {
   config: QuizConfig;
   attemptId: string | null;
+  status: AttemptStatus;
+  timedOut?: boolean;
+  passThreshold?: number | null;
   savedToSupabase: boolean;
   saveError: string | null;
   totalQuestions: number;

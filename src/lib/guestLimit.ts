@@ -120,10 +120,12 @@ export async function fetchSyncedGuestUsage(
 
     if (!attemptsRes.error && attemptsRes.data) {
       for (const row of attemptsRes.data) {
-        if (row.mode === 'exam' && row.status === 'yakunlandi') {
-          dbExams += 1;
+        if (row.status === 'yakunlandi') {
+          if (row.mode === 'exam') {
+            dbExams += 1;
+          }
+          dbAttemptQuestions += Number(row.total_questions) || 0;
         }
-        dbAttemptQuestions += Number(row.total_questions) || 0;
       }
     }
 
