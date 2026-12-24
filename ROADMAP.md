@@ -8,7 +8,7 @@
 | S2 — xotira (yakunlandi) | Eslab qoladimi? | To'liq ma'lumot modeli (mavzular, savollar, rasmlar, saqlanganlar, shikoyatlar), Supabase Storage rasmlari, 3 til (UZ lotin/kirill transliteratsiya + RU) va barcha test turlari filtri ishlaydi |
 | S3 — auth (yakunlandi) | Kim kirdi? | Email + parol (tiklash bilan) va Google orqali kirish; Mehmon (1 imtihon / 20 savol limiti), Foydalanuvchi va Admin rollari; shaxsiy kabinet, tarix va RLS himoyasi ishlaydi |
 | S4 — chuqurlik (yakunlandi) | Haqiqiy hayotda chidaydimi? | Rasmiy va erkin imtihon simulyatori, server-side javob tekshiruvi (kalitlar yashirin), vaqt hisoblagichi, uzilishdan davom ettirish, chala imtihon qoidasi va xatolar ustida ishlash |
-| S5 — admin | Boshqarib bo'ladimi? | Admin paneli: savollarni qo'lda qo'shish/tahrirlash/o'chirish, Excel/CSV ommaviy import, rasmiy imtihon sozlamalari va foydalanuvchi shikoyatlarini tuzatish |
+| S5 — admin (yakunlandi) | Boshqarib bo'ladimi? | Admin paneli: savollarni qo'lda qo'shish/tahrirlash/o'chirish, Excel/CSV ommaviy import, rasmiy imtihon sozlamalari va foydalanuvchi shikoyatlarini tuzatish |
 | S6 — ishga-tushirish | Odamlar foydalana oladimi? | Vercel'ga deploy, xavfsizlik/RLS yakuniy tekshiruvi, dastlabki YHQ savollar bazasini yuklash, zaxira nusxa va birinchi sinov foydalanuvchilarini qabul qilish |
 
 ## 2. Tarmoqlar

@@ -403,6 +403,7 @@ export function App() {
         onGoHome={goHome}
         onOpenAuth={() => openAuth('signin', null, 'home')}
         onOpenProfile={openProfile}
+        onOpenAdmin={openAdmin}
       />
 
       {screen === 'home' && (
@@ -497,6 +498,7 @@ export function App() {
         <AdminGuardPage
           onGoHome={goHome}
           onOpenAuth={() => openAuth('signin', null, 'admin')}
+          onDataChanged={() => void loadDashboard()}
         />
       )}
 

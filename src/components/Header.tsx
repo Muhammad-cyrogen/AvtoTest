@@ -1,4 +1,4 @@
-import { LogIn, Moon, Sun, User } from 'lucide-react';
+import { LogIn, Moon, ShieldCheck, Sun, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useScript } from '../context/ScriptContext';
 import type { ThemeMode } from '../hooks/useTheme';
@@ -10,6 +10,7 @@ interface HeaderProps {
   onGoHome: () => void;
   onOpenAuth: () => void;
   onOpenProfile: () => void;
+  onOpenAdmin?: () => void;
 }
 
 export function ScriptSwitcher({ compact = false }: { compact?: boolean }) {
@@ -66,9 +67,10 @@ export function Header({
   onGoHome,
   onOpenAuth,
   onOpenProfile,
+  onOpenAdmin,
 }: HeaderProps) {
   const { t } = useScript();
-  const { isAuthenticated, profile, user, loading } = useAuth();
+  const { isAuthenticated, isAdmin, profile, user, loading } = useAuth();
 
   const shortName =
     profile?.full_name?.trim().split(/\s+/)[0] || user?.email?.split('@')[0] || 'Kabinet';
@@ -129,6 +131,19 @@ export function Header({
               <Moon className="h-[18px] w-[18px]" style={{ color: 'var(--matn)' }} />
             )}
           </button>
+
+          {!loading && isAuthenticated && isAdmin && onOpenAdmin && (
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              aria-label={t('Admin paneli')}
+              className="btn-secondary inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold sm:px-3"
+              style={{ color: 'var(--muvaffaqiyat)' }}
+            >
+              <ShieldCheck className="h-4 w-4" />
+              <span className="hidden sm:inline">{t('Admin')}</span>
+            </button>
+          )}
 
           {!loading &&
             (isAuthenticated ? (
