@@ -1,5 +1,5 @@
 import { getClientId } from '../lib/clientId';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { getActiveUserId, isSupabaseConfigured, supabase } from '../lib/supabase';
 import type {
   AttemptAnswerPayload,
   Category,
@@ -68,18 +68,24 @@ function shuffleArray<T>(items: T[]): T[] {
 }
 
 /**
- * Ushbu brauzer (client_id) bo'yicha oxirgi urinishda xato javob berilgan
+ * Foydalanuvchi (yoki mehmon client_id) bo'yicha oxirgi urinishda xato javob berilgan
  * (hali to'g'ri yopilmagan) savollar ID ro'yxatini qaytaradi.
  */
 export async function fetchActiveMistakeQuestionIds(): Promise<string[]> {
   const client = ensureSupabase();
+  const userId = await getActiveUserId();
   const clientId = getClientId();
 
-  const { data, error } = await client
+  let query = client
     .from('attempt_answers')
     .select('question_id, is_correct, answered_at')
-    .eq('client_id', clientId)
     .order('answered_at', { ascending: false });
+
+  query = userId
+    ? query.eq('user_id', userId)
+    : query.is('user_id', null).eq('client_id', clientId);
+
+  const { data, error } = await query;
 
   if (error) {
     throw new Error(`Xato qilingan savollarni olishda xato: ${error.message}`);
@@ -105,7 +111,29 @@ export async function fetchDashboardSummary(): Promise<{
   stats: DashboardStats;
 }> {
   const client = ensureSupabase();
+  const userId = await getActiveUserId();
   const clientId = getClientId();
+
+  const savedQuery = userId
+    ? client.from('saved_questions').select('question_id').eq('user_id', userId)
+    : client
+        .from('saved_questions')
+        .select('question_id')
+        .is('user_id', null)
+        .eq('client_id', clientId);
+
+  const answersQuery = userId
+    ? client
+        .from('attempt_answers')
+        .select('question_id, is_correct, answered_at')
+        .eq('user_id', userId)
+        .order('answered_at', { ascending: false })
+    : client
+        .from('attempt_answers')
+        .select('question_id, is_correct, answered_at')
+        .is('user_id', null)
+        .eq('client_id', clientId)
+        .order('answered_at', { ascending: false });
 
   const [categoriesRes, questionsRes, settingsRes, savedRes, answersRes] = await Promise.all([
     client.from('categories').select('*').order('order_index', { ascending: true }),
@@ -113,17 +141,13 @@ export async function fetchDashboardSummary(): Promise<{
       .from('questions')
       .select('id, category_id, image_url, illustration_key, is_road_sign'),
     client.from('exam_settings').select('*').eq('id', 1).maybeSingle(),
-    client.from('saved_questions').select('question_id').eq('client_id', clientId),
-    client
-      .from('attempt_answers')
-      .select('question_id, is_correct, answered_at')
-      .eq('client_id', clientId)
-      .order('answered_at', { ascending: false }),
+    savedQuery,
+    answersQuery,
   ]);
 
   if (categoriesRes.error) {
     throw new Error(
-      `Kategoriyalarni yuklab bo'lmadi: ${categoriesRes.error.message}. SPRINT 2 migratsiyasi (002_sprint2_xotira.sql) Supabase'da ishga tushirilganini tekshiring.`
+      `Kategoriyalarni yuklab bo'lmadi: ${categoriesRes.error.message}. Migratsiyalar Supabase'da ishga tushirilganini tekshiring.`
     );
   }
 
@@ -207,9 +231,9 @@ export async function fetchDashboardSummary(): Promise<{
 
 export async function fetchQuestionsForConfig(config: QuizConfig): Promise<Question[]> {
   const client = ensureSupabase();
+  const userId = await getActiveUserId();
   const clientId = getClientId();
 
-  // Aniq savollar ro'yxati berilgan bo'lsa (masalan, natija ekranidan "Xatolar ustida ishlash")
   if (config.questionIds && config.questionIds.length > 0) {
     const { data, error } = await client
       .from('questions')
@@ -222,11 +246,20 @@ export async function fetchQuestionsForConfig(config: QuizConfig): Promise<Quest
   }
 
   if (config.filterType === 'saved') {
-    const { data: savedRows, error: savedErr } = await client
-      .from('saved_questions')
-      .select('question_id')
-      .eq('client_id', clientId)
-      .order('created_at', { ascending: false });
+    const savedQuery = userId
+      ? client
+          .from('saved_questions')
+          .select('question_id')
+          .eq('user_id', userId)
+          .order('created_at', { ascending: false })
+      : client
+          .from('saved_questions')
+          .select('question_id')
+          .is('user_id', null)
+          .eq('client_id', clientId)
+          .order('created_at', { ascending: false });
+
+    const { data: savedRows, error: savedErr } = await savedQuery;
 
     if (savedErr) throw new Error(`Saqlangan savollarni olishda xato: ${savedErr.message}`);
     const ids = (savedRows ?? []).map((r) => r.question_id as string);
@@ -295,16 +328,18 @@ export async function saveTestAttempt(params: {
   answers: AttemptAnswerPayload[];
 }): Promise<string> {
   const client = ensureSupabase();
+  const userId = await getActiveUserId();
   const clientId = getClientId();
 
   const { data, error } = await client
     .from('test_attempts')
     .insert({
+      user_id: userId,
+      client_id: userId ? null : clientId,
       mode: params.config.mode,
       status: 'yakunlandi',
       filter_type: params.config.filterType,
       category_id: params.config.categoryId ?? null,
-      client_id: clientId,
       total_questions: params.totalQuestions,
       correct_count: params.correctCount,
       wrong_count: params.wrongCount,
@@ -322,14 +357,14 @@ export async function saveTestAttempt(params: {
 
   const attemptId = data.id as string;
 
-  // Har bir javobni alohida `attempt_answers` jadvaliga ham yozamiz (Xatolar ustida ishlash uchun)
   if (params.answers.length > 0) {
     const answerRows = params.answers.map((ans) => ({
       attempt_id: attemptId,
       question_id: ans.question_id,
       selected_option_id: ans.selected_option_id || null,
       is_correct: ans.is_correct,
-      client_id: clientId,
+      user_id: userId,
+      client_id: userId ? null : clientId,
     }));
 
     const { error: answersError } = await client

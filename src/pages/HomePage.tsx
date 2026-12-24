@@ -6,32 +6,41 @@ import {
   ChevronRight,
   Image,
   Layers,
+  LogIn,
   Play,
   RefreshCw,
+  ShieldAlert,
   ShieldCheck,
   Shuffle,
   Signpost,
 } from 'lucide-react';
 import { useScript } from '../context/ScriptContext';
 import { isSupabaseConfigured } from '../lib/supabase';
+import type { GuestUsage } from '../types/auth';
 import type { DashboardStats, TestFilterType } from '../types/quiz';
 
 interface HomePageProps {
   stats: DashboardStats | null;
   loading: boolean;
   error: string | null;
+  isAuthenticated: boolean;
+  guestUsage: GuestUsage | null;
   onRetryLoad: () => void;
   onStartQuickExam: () => void;
   onOpenFilter: (filterType: TestFilterType) => void;
+  onOpenAuth: (mode?: 'signin' | 'signup') => void;
 }
 
 export function HomePage({
   stats,
   loading,
   error,
+  isAuthenticated,
+  guestUsage,
   onRetryLoad,
   onStartQuickExam,
   onOpenFilter,
+  onOpenAuth,
 }: HomePageProps) {
   const { t } = useScript();
 
@@ -239,6 +248,47 @@ export function HomePage({
             </p>
           </div>
         </div>
+
+        {/* Mehmon uchun sinov limiti eslatmasi (dizayn-tz.md 1-ekran) */}
+        {!isAuthenticated && guestUsage && (
+          <div
+            className="mt-5 flex flex-col justify-between gap-3 rounded-xl border border-l-4 p-4 sm:flex-row sm:items-center"
+            style={{
+              backgroundColor: 'var(--urgu-fon)',
+              borderColor: 'var(--urgu-chegara)',
+              borderLeftColor: 'var(--urgu)',
+            }}
+          >
+            <div className="flex items-start gap-2.5 text-sm">
+              <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" style={{ color: 'var(--urgu)' }} />
+              <div>
+                <p className="font-bold" style={{ color: 'var(--urgu)' }}>
+                  {guestUsage.limitReached
+                    ? t('Mehmon sinov limiti tugadi')
+                    : t("Mehmon rejimi: ro'yxatdan o'tmasdan sinab ko'ring")}
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed sm:text-sm">
+                  {guestUsage.limitReached
+                    ? t(
+                        "Cheksiz testlar yechish va natijalaringizni saqlab qolish uchun bepul ro'yxatdan o'ting."
+                      )
+                    : t(
+                        `Qolgan bepul limit: ${Math.max(0, guestUsage.examLimit - guestUsage.completedExams)} ta sinov imtihoni yoki ${Math.max(0, guestUsage.questionLimit - guestUsage.answeredQuestions)} / ${guestUsage.questionLimit} ta savol.`
+                      )}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onOpenAuth(guestUsage.limitReached ? 'signup' : 'signin')}
+              className="btn-secondary inline-flex min-h-[42px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold"
+            >
+              <LogIn className="h-4 w-4" style={{ color: 'var(--asosiy-matn)' }} />
+              {guestUsage.limitReached ? t("Ro'yxatdan o'tish") : t('Kirish')}
+            </button>
+          </div>
+        )}
 
         {/* Supabase .env eslatmasi */}
         {!isSupabaseConfigured && (

@@ -122,3 +122,35 @@
   border: 1.5px solid var(--chegara);
   box-shadow: var(--soya-karta);
 }
+
+.input-field {
+  min-height: 44px;
+  width: 100%;
+  border-radius: 12px;
+  border: 1.5px solid var(--chegara);
+  background-color: var(--sirt);
+  color: var(--matn);
+  padding: 0 14px;
+  font-size: 15px;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.input-field:focus {
+  outline: none;
+  border-color: var(--asosiy);
+  box-shadow: 0 0 0 3px var(--asosiy-yumshoq);
+}
+
+.input-field:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.input-field-error {
+  border-color: var(--xato);
+}
+
+.input-field-error:focus {
+  border-color: var(--xato);
+  box-shadow: 0 0 0 3px var(--xato-fon);
+}

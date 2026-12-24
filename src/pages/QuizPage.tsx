@@ -26,6 +26,8 @@ import type { AttemptAnswerPayload, Question, QuizConfig, QuizResultData } from 
 interface QuizPageProps {
   config: QuizConfig;
   theme: ThemeMode;
+  isGuest?: boolean;
+  guestRemainingQuestions?: number | null;
   onToggleTheme: () => void;
   onExit: () => void;
   onFinish: (result: QuizResultData) => void;
@@ -41,6 +43,8 @@ function formatSeconds(totalSeconds: number): string {
 export function QuizPage({
   config,
   theme,
+  isGuest = false,
+  guestRemainingQuestions = null,
   onToggleTheme,
   onExit,
   onFinish,
@@ -70,7 +74,20 @@ export function QuizPage({
         fetchQuestionsForConfig(config),
         fetchSavedQuestionIds().catch(() => [] as string[]),
       ]);
-      setQuestions(loaded);
+      let sessionQuestions = loaded;
+      if (isGuest) {
+        if (config.mode === 'exam' && sessionQuestions.length > 20) {
+          sessionQuestions = sessionQuestions.slice(0, 20);
+        } else if (
+          config.mode !== 'exam' &&
+          typeof guestRemainingQuestions === 'number' &&
+          guestRemainingQuestions > 0 &&
+          sessionQuestions.length > guestRemainingQuestions
+        ) {
+          sessionQuestions = sessionQuestions.slice(0, guestRemainingQuestions);
+        }
+      }
+      setQuestions(sessionQuestions);
       setSavedIds(new Set(savedList));
       setCurrentIndex(0);
       setSelectedOptionIds({});
@@ -85,7 +102,7 @@ export function QuizPage({
     } finally {
       setLoading(false);
     }
-  }, [config]);
+  }, [config, guestRemainingQuestions, isGuest]);
 
   useEffect(() => {
     void loadQuestions();

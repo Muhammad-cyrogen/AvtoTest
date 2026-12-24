@@ -1,4 +1,5 @@
-import { Moon, Sun } from 'lucide-react';
+import { LogIn, Moon, Sun, User } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { useScript } from '../context/ScriptContext';
 import type { ThemeMode } from '../hooks/useTheme';
 import type { ScriptMode } from '../lib/transliterate';
@@ -7,6 +8,8 @@ interface HeaderProps {
   theme: ThemeMode;
   onToggleTheme: () => void;
   onGoHome: () => void;
+  onOpenAuth: () => void;
+  onOpenProfile: () => void;
 }
 
 export function ScriptSwitcher({ compact = false }: { compact?: boolean }) {
@@ -57,8 +60,18 @@ export function ScriptSwitcher({ compact = false }: { compact?: boolean }) {
   );
 }
 
-export function Header({ theme, onToggleTheme, onGoHome }: HeaderProps) {
+export function Header({
+  theme,
+  onToggleTheme,
+  onGoHome,
+  onOpenAuth,
+  onOpenProfile,
+}: HeaderProps) {
   const { t } = useScript();
+  const { isAuthenticated, profile, user, loading } = useAuth();
+
+  const shortName =
+    profile?.full_name?.trim().split(/\s+/)[0] || user?.email?.split('@')[0] || 'Kabinet';
 
   return (
     <header
@@ -100,8 +113,8 @@ export function Header({ theme, onToggleTheme, onGoHome }: HeaderProps) {
           </span>
         </button>
 
-        <div className="flex items-center gap-2 sm:gap-2.5">
-          <ScriptSwitcher />
+        <div className="flex items-center gap-1.5 sm:gap-2.5">
+          <ScriptSwitcher compact />
 
           <button
             type="button"
@@ -116,6 +129,41 @@ export function Header({ theme, onToggleTheme, onGoHome }: HeaderProps) {
               <Moon className="h-[18px] w-[18px]" style={{ color: 'var(--matn)' }} />
             )}
           </button>
+
+          {!loading &&
+            (isAuthenticated ? (
+              <button
+                type="button"
+                onClick={onOpenProfile}
+                aria-label={t('Shaxsiy kabinet')}
+                className="btn-secondary inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-xl px-2.5 text-sm font-semibold sm:px-3.5"
+              >
+                {profile?.avatar_url ? (
+                  <img
+                    src={profile.avatar_url}
+                    alt={shortName}
+                    className="h-6 w-6 rounded-full object-cover"
+                  />
+                ) : (
+                  <span
+                    className="flex h-6 w-6 items-center justify-center rounded-full text-white"
+                    style={{ backgroundColor: 'var(--asosiy)' }}
+                  >
+                    <User className="h-3.5 w-3.5" />
+                  </span>
+                )}
+                <span className="hidden max-w-[110px] truncate sm:inline">{shortName}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="btn-secondary inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-sm font-semibold sm:px-3.5"
+              >
+                <LogIn className="h-4 w-4" style={{ color: 'var(--asosiy-matn)' }} />
+                <span>{t('Kirish')}</span>
+              </button>
+            ))}
         </div>
       </div>
     </header>

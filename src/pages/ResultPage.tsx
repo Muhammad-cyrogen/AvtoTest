@@ -10,6 +10,7 @@ import {
   Loader2,
   RotateCcw,
   Target,
+  UserPlus,
   XCircle,
 } from 'lucide-react';
 import { QuestionImage } from '../components/QuestionImage';
@@ -21,9 +22,11 @@ import type { QuizResultData } from '../types/quiz';
 interface ResultPageProps {
   result: QuizResultData;
   theme: ThemeMode;
+  isAuthenticated: boolean;
   onRetry: () => void;
   onPracticeMistakes: (wrongQuestionIds: string[]) => void;
   onGoHome: () => void;
+  onOpenAuth: (mode?: 'signin' | 'signup') => void;
   onSavedChange: () => void;
 }
 
@@ -36,9 +39,11 @@ function formatDuration(seconds: number): string {
 export function ResultPage({
   result,
   theme,
+  isAuthenticated,
   onRetry,
   onPracticeMistakes,
   onGoHome,
+  onOpenAuth,
   onSavedChange,
 }: ResultPageProps) {
   const { t } = useScript();
@@ -222,6 +227,37 @@ export function ResultPage({
               </span>
               <span>{t(result.saveError ?? "Noma'lum xato.")}</span>
             </div>
+          </div>
+        )}
+
+        {/* Mehmon uchun ro'yxatdan o'tish chaqiruvi (dizayn-tz.md 4-ekran) */}
+        {!isAuthenticated && (
+          <div
+            className="flex flex-col justify-between gap-3 rounded-xl border border-l-4 p-4 sm:flex-row sm:items-center"
+            style={{
+              backgroundColor: 'var(--urgu-fon)',
+              borderColor: 'var(--urgu-chegara)',
+              borderLeftColor: 'var(--urgu)',
+            }}
+          >
+            <div className="text-sm leading-relaxed">
+              <p className="font-bold" style={{ color: 'var(--urgu)' }}>
+                {t("Natijalaringizni saqlab qolish uchun ro'yxatdan o'ting")}
+              </p>
+              <p className="mt-0.5 text-xs sm:text-sm">
+                {t(
+                  "Bepul hisob ochsangiz, ushbu test natijasi shaxsiy kabinetingizga o'tadi va cheksiz testlar ochiladi."
+                )}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenAuth('signup')}
+              className="btn-secondary inline-flex min-h-[42px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold"
+            >
+              <UserPlus className="h-4 w-4" style={{ color: 'var(--asosiy-matn)' }} />
+              {t("Ro'yxatdan o'tish")}
+            </button>
           </div>
         )}
 
