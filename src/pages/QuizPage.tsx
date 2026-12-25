@@ -126,6 +126,11 @@ export function QuizPage({
   const autoFinishTriggeredRef = useRef(false);
   const pendingSyncRef = useRef<Record<string, string>>({});
   pendingSyncRef.current = pendingSync;
+  const selectedOptionIdsRef = useRef<Record<string, string>>({});
+  selectedOptionIdsRef.current = selectedOptionIds;
+  const examResultsRef = useRef<Record<string, boolean>>({});
+  examResultsRef.current = examResults;
+  const committingIdsRef = useRef<Set<string>>(new Set());
 
   const isLearning = (session?.attempt.mode ?? config.mode) === 'learning';
   const sessionTitle = session?.attempt.title ?? config.title;
@@ -216,49 +221,105 @@ export function QuizPage({
     void initSession();
   }, [initSession]);
 
-  // Kutilayotgan javoblarni serverga qayta yuborish
-  const flushPendingAnswers = useCallback(async (): Promise<QuizResultData | null> => {
-    if (!attemptId) return null;
-    const entries = Object.entries(pendingSyncRef.current);
-    if (entries.length === 0) return null;
+  // Imtihon rejimida tanlangan javobni "Keyingi" / savol almashishda serverda tasdiqlash
+  const commitExamDraft = useCallback(
+    async (questionId: string, optionId: string, nextIndex: number) => {
+      if (!attemptId || isLearning) return;
+      if (questionId in examResultsRef.current || committingIdsRef.current.has(questionId)) return;
 
-    setSyncingPending(true);
-    setSyncError(null);
-    const stillFailed: Record<string, string> = {};
-
-    for (const [qId, optId] of entries) {
+      committingIdsRef.current.add(questionId);
       try {
         const res = await submitServerSessionAnswer({
           attemptId,
-          questionId: qId,
-          selectedOptionId: optId,
-          currentIndex,
+          questionId,
+          selectedOptionId: optionId,
+          currentIndex: nextIndex,
         });
+
         if (res.status === 'expired_finished') {
-          setPendingSync({});
-          setSyncingPending(false);
-          return res.result;
+          onFinish(res.result);
+          return;
         }
-        if (res.status === 'saved' && res.mode === 'learning') {
-          setFeedbackMap((prev) => ({ ...prev, [qId]: res.feedback }));
-        } else if (res.status === 'saved' && res.mode === 'exam') {
-          setExamResults((prev) => ({ ...prev, [qId]: res.is_correct }));
+
+        if (res.status === 'saved' && res.mode === 'exam') {
+          setSelectedOptionIds((prev) => ({ ...prev, [questionId]: res.selected_option_id }));
+          setExamResults((prev) => ({ ...prev, [questionId]: res.is_correct }));
         }
+
+        setPendingSync((prev) => {
+          if (!(questionId in prev)) return prev;
+          const copy = { ...prev };
+          delete copy[questionId];
+          return copy;
+        });
       } catch {
-        stillFailed[qId] = optId;
+        setPendingSync((prev) => ({ ...prev, [questionId]: optionId }));
+        setSyncError(
+          "Internet aloqasi uzilgan. Javobingiz saqlab turilibdi — ulanish tiklangach avtomatik yuboriladi."
+        );
+      } finally {
+        committingIdsRef.current.delete(questionId);
       }
-    }
+    },
+    [attemptId, isLearning, onFinish]
+  );
 
-    setPendingSync(stillFailed);
-    setSyncingPending(false);
+  // Kutilayotgan (va imtihonda hali tasdiqlanmagan) javoblarni serverga yuborish
+  const flushPendingAnswers = useCallback(
+    async (includeUncommittedDrafts = false): Promise<QuizResultData | null> => {
+      if (!attemptId) return null;
 
-    if (Object.keys(stillFailed).length > 0) {
-      setSyncError(
-        "Internet aloqasi uzilgan. Javoblaringiz brauzerda saqlab turilibdi — ulanish tiklangach qayta yuboring."
-      );
-    }
-    return null;
-  }, [attemptId, currentIndex]);
+      const toSend: Record<string, string> = { ...pendingSyncRef.current };
+      if (includeUncommittedDrafts && !isLearning) {
+        for (const [qId, optId] of Object.entries(selectedOptionIdsRef.current)) {
+          if (!(qId in examResultsRef.current)) {
+            toSend[qId] = optId;
+          }
+        }
+      }
+
+      const entries = Object.entries(toSend);
+      if (entries.length === 0) return null;
+
+      setSyncingPending(true);
+      setSyncError(null);
+      const stillFailed: Record<string, string> = {};
+
+      for (const [qId, optId] of entries) {
+        try {
+          const res = await submitServerSessionAnswer({
+            attemptId,
+            questionId: qId,
+            selectedOptionId: optId,
+            currentIndex,
+          });
+          if (res.status === 'expired_finished') {
+            setPendingSync({});
+            setSyncingPending(false);
+            return res.result;
+          }
+          if (res.status === 'saved' && res.mode === 'learning') {
+            setFeedbackMap((prev) => ({ ...prev, [qId]: res.feedback }));
+          } else if (res.status === 'saved' && res.mode === 'exam') {
+            setExamResults((prev) => ({ ...prev, [qId]: res.is_correct }));
+          }
+        } catch {
+          stillFailed[qId] = optId;
+        }
+      }
+
+      setPendingSync(stillFailed);
+      setSyncingPending(false);
+
+      if (Object.keys(stillFailed).length > 0) {
+        setSyncError(
+          "Internet aloqasi uzilgan. Javoblaringiz brauzerda saqlab turilibdi — ulanish tiklangach qayta yuboring."
+        );
+      }
+      return null;
+    },
+    [attemptId, currentIndex, isLearning]
+  );
 
   // Internet tiklanganda avtomatik sinxronizatsiya
   useEffect(() => {
@@ -276,8 +337,8 @@ export function QuizPage({
       setFinishError(null);
 
       try {
-        // Avval internet uzilishi sababli yuborilmay qolgan javoblarni jo'natamiz
-        const expiredDuringFlush = await flushPendingAnswers();
+        // Avval tasdiqlanmagan qoralama javoblar va internet uzilishi sababli qolgan javoblarni jo'natamiz
+        const expiredDuringFlush = await flushPendingAnswers(true);
         if (expiredDuringFlush) {
           onFinish(expiredDuringFlush);
           return;
@@ -332,6 +393,18 @@ export function QuizPage({
   const goToIndex = useCallback(
     (nextIndex: number) => {
       const clamped = Math.min(Math.max(0, nextIndex), Math.max(0, questions.length - 1));
+
+      // Imtihon rejimida joriy savolda tanlangan javob "Keyingi" yoki boshqa savolga o'tilganda tasdiqlanadi
+      if (!isLearning && clamped !== currentIndex) {
+        const leavingQuestion = questions[currentIndex];
+        if (leavingQuestion) {
+          const draftOptionId = selectedOptionIdsRef.current[leavingQuestion.id];
+          if (draftOptionId && !(leavingQuestion.id in examResultsRef.current)) {
+            void commitExamDraft(leavingQuestion.id, draftOptionId, clamped);
+          }
+        }
+      }
+
       setCurrentIndex(clamped);
       if (attemptId) {
         void updateServerSessionProgress(attemptId, clamped).catch(() => {
@@ -339,7 +412,7 @@ export function QuizPage({
         });
       }
     },
-    [attemptId, questions.length]
+    [attemptId, commitExamDraft, currentIndex, isLearning, questions]
   );
 
   const currentQuestion = questions[currentIndex];
@@ -360,72 +433,117 @@ export function QuizPage({
   const isCurrentQuestionLocked =
     showLearningFeedback || currentExamResult !== undefined;
 
-  const handleSelectOption = async (questionId: string, optionId: string) => {
-    if (!attemptId || submitting) return;
-    // Har ikki rejimda ham savol serverda tekshirilgach qayta o'zgartirilmaydi
-    if (
-      checkingQuestionId === questionId ||
-      (isLearning && feedbackMap[questionId]) ||
-      (!isLearning && questionId in examResults)
-    ) {
-      return;
-    }
+  const handleSelectOption = useCallback(
+    async (questionId: string, optionId: string) => {
+      if (!attemptId || submitting) return;
 
-    setSyncError(null);
-    setSelectedOptionIds((prev) => ({
-      ...prev,
-      [questionId]: optionId,
-    }));
-    setCheckingQuestionId(questionId);
-
-    try {
-      const res = await submitServerSessionAnswer({
-        attemptId,
-        questionId,
-        selectedOptionId: optionId,
-        currentIndex,
-      });
-
-      if (res.status === 'expired_finished') {
-        onFinish(res.result);
+      // Imtihon rejimida: "Keyingi" bosilguncha erkin o'zgartirish mumkin;
+      // "Keyingi" orqali serverda tasdiqlangach (yashil/qizil bo'lgach) qulflanadi.
+      if (!isLearning) {
+        if (questionId in examResultsRef.current || committingIdsRef.current.has(questionId)) {
+          return;
+        }
+        setSyncError(null);
+        setSelectedOptionIds((prev) => ({
+          ...prev,
+          [questionId]: optionId,
+        }));
         return;
       }
 
-      if (res.status === 'saved' && res.mode === 'learning') {
-        setSelectedOptionIds((prev) => ({ ...prev, [questionId]: res.selected_option_id }));
-        setFeedbackMap((prev) => ({
-          ...prev,
-          [questionId]: res.feedback,
-        }));
-      } else if (res.status === 'saved' && res.mode === 'exam') {
-        setSelectedOptionIds((prev) => ({ ...prev, [questionId]: res.selected_option_id }));
-        setExamResults((prev) => ({
-          ...prev,
-          [questionId]: res.is_correct,
-        }));
+      // O'rganish rejimida: darhol serverda tekshiriladi va izoh ochiladi
+      if (checkingQuestionId === questionId || feedbackMap[questionId]) {
+        return;
       }
 
-      setPendingSync((prev) => {
-        if (!(questionId in prev)) return prev;
-        const copy = { ...prev };
-        delete copy[questionId];
-        return copy;
-      });
-    } catch {
-      // Tarmoq uzilgan bo'lsa tanlovni yo'qotmaymiz
-      setPendingSync((prev) => ({
+      setSyncError(null);
+      setSelectedOptionIds((prev) => ({
         ...prev,
         [questionId]: optionId,
       }));
-      setSyncError(
-        isLearning
-          ? "Internet aloqasi uzilgan. Javobni tekshirish uchun qayta yuborish tugmasini bosing."
-          : "Internet aloqasi uzilgan. Javobingiz saqlab turilibdi — ulanish tiklangach avtomatik yuboriladi."
-      );
-    } finally {
-      setCheckingQuestionId(null);
+      setCheckingQuestionId(questionId);
+
+      try {
+        const res = await submitServerSessionAnswer({
+          attemptId,
+          questionId,
+          selectedOptionId: optionId,
+          currentIndex,
+        });
+
+        if (res.status === 'expired_finished') {
+          onFinish(res.result);
+          return;
+        }
+
+        if (res.status === 'saved' && res.mode === 'learning') {
+          setSelectedOptionIds((prev) => ({ ...prev, [questionId]: res.selected_option_id }));
+          setFeedbackMap((prev) => ({
+            ...prev,
+            [questionId]: res.feedback,
+          }));
+        }
+
+        setPendingSync((prev) => {
+          if (!(questionId in prev)) return prev;
+          const copy = { ...prev };
+          delete copy[questionId];
+          return copy;
+        });
+      } catch {
+        // Tarmoq uzilgan bo'lsa tanlovni yo'qotmaymiz
+        setPendingSync((prev) => ({
+          ...prev,
+          [questionId]: optionId,
+        }));
+        setSyncError(
+          "Internet aloqasi uzilgan. Javobni tekshirish uchun qayta yuborish tugmasini bosing."
+        );
+      } finally {
+        setCheckingQuestionId(null);
+      }
+    },
+    [attemptId, checkingQuestionId, currentIndex, feedbackMap, isLearning, onFinish, submitting]
+  );
+
+  // Klaviatura tugmalari: F1, F2, F3, F4 orqali A, B, C, D variantlarini tanlash
+  useEffect(() => {
+    if (loading || error || submitting || showExitModal || reportTarget || !currentQuestion) {
+      return;
     }
-  };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      const fnKeyMap: Record<string, number> = {
+        F1: 0,
+        F2: 1,
+        F3: 2,
+        F4: 3,
+      };
+
+      const optIndex = fnKeyMap[e.key];
+      if (optIndex === undefined) return;
+
+      const option = currentQuestion.question_options[optIndex];
+      if (!option) return;
+
+      e.preventDefault();
+      void handleSelectOption(currentQuestion.id, option.id);
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [currentQuestion, error, handleSelectOption, loading, reportTarget, showExitModal, submitting]);
 
   const handleToggleSave = async (questionId: string) => {
     if (savingQuestionId === questionId) return;
@@ -956,11 +1074,12 @@ export function QuizPage({
                 role="radiogroup"
                 aria-label={t('Javob variantlari')}
               >
-                {currentQuestion.question_options.map((option) => {
+                {currentQuestion.question_options.map((option, optionIdx) => {
                   const isSelected = currentSelectedOptionId === option.id;
                   const isOptionCorrect =
                     showLearningFeedback && currentFeedback?.correct_option_id === option.id;
                   const isChecking = checkingQuestionId === currentQuestion.id && isSelected;
+                  const fnKeyLabel = `F${optionIdx + 1}`;
 
                   let cardStyle: React.CSSProperties;
                   let badgeStyle: React.CSSProperties;
@@ -1071,6 +1190,16 @@ export function QuizPage({
                       <span className="flex-1 text-[15px] leading-snug font-medium sm:text-base">
                         {t(option.option_text)}
                       </span>
+                      <kbd
+                        className="hidden shrink-0 rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-semibold sm:inline-flex"
+                        style={{
+                          backgroundColor: 'var(--fon)',
+                          borderColor: 'var(--chegara)',
+                          color: 'var(--matn-ikkinchi)',
+                        }}
+                      >
+                        {fnKeyLabel}
+                      </kbd>
                       {isChecking && (
                         <Loader2
                           className="h-5 w-5 shrink-0 animate-spin"
