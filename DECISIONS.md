@@ -24,6 +24,7 @@ Qarorlar jurnali: `sana · qaror · sabab`.
 - 2026-12-24 · **3 oylik KPI: kamida 10 ta faol foydalanuvchi** · Sinov bosqichi uchun realistik maqsad; foydalanuvchi qarori.
 - 2026-12-24 · **Birinchi foydalanuvchilar kanali: do'stlar va tanishlar orasida tarqatish** · 0 dollarlik byudjet va 10 kishilik KPI uchun eng tez yo'l; foydalanuvchi qarori.
 - 2026-12-25 · **Imtihon rejimida F1–F4 klavishlar va «Keyingi» bosilganda yashil/qizil tasdiqlash** · Foydalanuvchi talabi bilan: imtihonda variantni tanlash (bosish yoki `F1`–`F4`) darhol qulflamaydi — «Keyingi» bosilguncha adashib bosilgan javobni erkin o'zgartirish mumkin; «Keyingi» (yoki boshqa savolga o'tish) bosilganda server tekshiradi va 1–20 qatoridagi raqam darhol yashil/qizil bo'lib qulflanadi (`009_sprint6_exam_instant_status.sql`).
+- 2026-12-25 · **V1'da faqat Email + parol (tiklash bilan); Google orqali kirish v2'ga o'tkazildi** · Foydalanuvchi qarori bilan v1'ni tez va xatosiz ishga tushirish uchun `/auth` sahifasidan Google tugmasi vaqtincha yashirildi (`signInWithGoogle` servisi v2 uchun saqlab qolindi).
 
 ## OCHIQ SAVOLLAR
 

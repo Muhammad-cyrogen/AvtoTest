@@ -24,6 +24,7 @@
 
 ## 3. Kelajak (v2+)
 
+- Google orqali kirish (OAuth — `signInWithGoogle` servisi tayyor, Google Cloud va Supabase'da yoqish kerak)
 - 3D vizual o'rganish sahnalari (3D chorrahalar, piyodalar o'tish joylari, Three.js animatsiyalari)
 - AI Mentor (Google Gemini va universal AI provayder arxitekturasi — xatolarni tushuntirish, shaxsiy tavsiyalar, shikoyat qilingan savollarni tekshirish)
 - Reyting (kunlik/haftalik/umumiy), kunlik streak, yutuqlar, medallar va ichki sertifikatlar
