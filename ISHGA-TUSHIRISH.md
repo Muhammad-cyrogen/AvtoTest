@@ -70,7 +70,7 @@ haftasiga kamida bir marta (va katta import'dan oldin) lokal eksport oling:
 3. `backups/` papkasi git'ga kirmaydi (shaxsiy ma'lumotlar bor). Nusxani shaxsiy bulut
    (Google Drive) ga ham ko'chirib qo'ying.
 
-Sxema esa `supabase/migrations/` dagi `001`–`008` fayllarida to'liq saqlanadi.
+Sxema esa `supabase/migrations/` dagi `001`–`009` fayllarida to'liq saqlanadi.
 
 ## 6. Fikr yig'ish kanali
 

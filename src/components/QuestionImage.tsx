@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ImageOff } from 'lucide-react';
 import type { ThemeMode } from '../hooks/useTheme';
 import { resolveQuestionImageUrl } from '../services/storageService';
@@ -20,13 +20,23 @@ export function QuestionImage({
   fallbackLabel = "Rasmni yuklab bo'lmadi",
 }: QuestionImageProps) {
   const resolvedUrl = resolveQuestionImageUrl(imageUrl);
-  const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>(
-    resolvedUrl ? 'loading' : 'error'
-  );
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
+  const [errorUrl, setErrorUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    setStatus(resolvedUrl ? 'loading' : 'error');
+    const img = imgRef.current;
+    if (resolvedUrl && img && img.complete && img.naturalWidth > 0) {
+      setLoadedUrl(resolvedUrl);
+    }
   }, [resolvedUrl]);
+
+  const status: 'loading' | 'loaded' | 'error' =
+    !resolvedUrl || errorUrl === resolvedUrl
+      ? 'error'
+      : loadedUrl === resolvedUrl
+        ? 'loaded'
+        : 'loading';
 
   if (!resolvedUrl) {
     if (illustrationKey === 'equal_crossroads') {
@@ -71,11 +81,13 @@ export function QuestionImage({
         />
       )}
       <img
+        ref={imgRef}
+        key={resolvedUrl}
         src={resolvedUrl}
         alt={alt}
-        loading="lazy"
-        onLoad={() => setStatus('loaded')}
-        onError={() => setStatus('error')}
+        loading="eager"
+        onLoad={() => setLoadedUrl(resolvedUrl)}
+        onError={() => setErrorUrl(resolvedUrl)}
         className={`mx-auto block max-h-[260px] w-full max-w-[540px] rounded-lg object-contain transition-opacity duration-200 ${
           status === 'loaded' ? 'opacity-100' : 'pointer-events-none absolute inset-0 opacity-0'
         }`}
