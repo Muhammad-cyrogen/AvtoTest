@@ -781,7 +781,11 @@ export function QuizPage({
             {/* Savol raqamlari qatori (DESIGN.md) */}
             <nav
               aria-label={t("Savollar ro'yxati")}
-              className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2"
+              className={`flex items-center gap-1.5 sm:flex-wrap sm:justify-center sm:gap-2 ${
+                questions.length > 20
+                  ? 'flex-nowrap justify-start overflow-x-auto pb-1 sm:overflow-visible sm:pb-0'
+                  : 'flex-wrap justify-center'
+              }`}
             >
               {questions.map((q, idx) => {
                 const isActive = idx === currentIndex;
@@ -826,7 +830,7 @@ export function QuizPage({
                     key={q.id}
                     type="button"
                     onClick={() => goToIndex(idx)}
-                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border text-xs font-bold tabular-nums transition-colors sm:h-9 sm:w-9 sm:text-sm"
+                    className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border text-xs font-bold tabular-nums transition-colors sm:h-9 sm:w-9 sm:text-sm"
                     style={style}
                   >
                     {idx + 1}
@@ -1147,6 +1151,13 @@ export function QuizPage({
           </>
         )}
       </main>
+
+      {/* O'quv simulyatori eslatmasi (DESIGN.md) */}
+      <footer className="mx-auto w-full max-w-[760px] px-4 pb-5 pt-1 text-center">
+        <p className="text-[11px]" style={{ color: 'var(--matn-ikkinchi)' }}>
+          {t("Bu rasmiy davlat imtihoni emas — o'quv simulyatori.")}
+        </p>
+      </footer>
 
       {/* Chiqish / Tugallanmagan tasdiqlash oynasi */}
       {showExitModal && (

@@ -13,7 +13,11 @@ export function resolveQuestionImageUrl(imageUrl: string | null | undefined): st
   const trimmed = imageUrl.trim();
   if (!trimmed) return null;
 
-  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('data:')) {
+  if (
+    /^https?:\/\//i.test(trimmed) ||
+    trimmed.startsWith('data:') ||
+    trimmed.startsWith('/question-images/')
+  ) {
     return trimmed;
   }
 

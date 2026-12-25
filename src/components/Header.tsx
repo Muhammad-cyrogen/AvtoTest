@@ -39,8 +39,8 @@ export function ScriptSwitcher({ compact = false }: { compact?: boolean }) {
             type="button"
             aria-pressed={active}
             onClick={() => setScript(opt.value)}
-            className={`cursor-pointer rounded-full transition-colors ${
-              compact ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1 text-xs'
+            className={`cursor-pointer rounded-full whitespace-nowrap transition-colors ${
+              compact ? 'px-1.5 py-1 text-[11px] sm:px-2' : 'px-2.5 py-1 text-xs'
             }`}
             style={
               active
@@ -83,11 +83,11 @@ export function Header({
         borderColor: 'var(--chegara)',
       }}
     >
-      <div className="mx-auto flex h-full w-full max-w-[1040px] items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6">
+      <div className="mx-auto flex h-full w-full max-w-[1040px] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
         <button
           type="button"
           onClick={onGoHome}
-          className="flex cursor-pointer items-center gap-2 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:gap-2.5"
+          className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:gap-2.5"
         >
           <span
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white"
@@ -110,12 +110,12 @@ export function Header({
               <path d="M13.8 13l5.7-3.5" />
             </svg>
           </span>
-          <span className="font-[Nunito] text-base font-extrabold tracking-tight sm:text-xl">
+          <span className="truncate font-[Nunito] text-sm font-extrabold tracking-tight sm:text-xl">
             {t('Avto Akademiya')}
           </span>
         </button>
 
-        <div className="flex items-center gap-1.5 sm:gap-2.5">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
           <ScriptSwitcher compact />
 
           <button
@@ -173,9 +173,9 @@ export function Header({
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="btn-secondary inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-sm font-semibold sm:px-3.5"
+                className="btn-secondary inline-flex h-10 shrink-0 cursor-pointer items-center gap-1 rounded-xl px-2.5 text-xs font-semibold sm:gap-1.5 sm:px-3.5 sm:text-sm"
               >
-                <LogIn className="h-4 w-4" style={{ color: 'var(--asosiy-matn)' }} />
+                <LogIn className="h-4 w-4 shrink-0" style={{ color: 'var(--asosiy-matn)' }} />
                 <span>{t('Kirish')}</span>
               </button>
             ))}

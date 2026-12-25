@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { FeedbackModal } from './components/FeedbackModal';
 import { Header } from './components/Header';
 import { useAuth } from './context/AuthContext';
 import { useScript } from './context/ScriptContext';
@@ -102,6 +103,7 @@ export function App() {
   const [abandoningBanner, setAbandoningBanner] = useState(false);
   const [quizKey, setQuizKey] = useState(0);
   const [result, setResult] = useState<QuizResultData | null>(null);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -518,9 +520,22 @@ export function App() {
               "Bu rasmiy davlat imtihoni emas — nazariy imtihonga tayyorlanish uchun o'quv simulyatori."
             )}
           </p>
-          <p>{t('© 2026 Avto Akademiya')}</p>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setFeedbackOpen(true)}
+              className="cursor-pointer font-semibold underline-offset-2 hover:underline"
+              style={{ color: 'var(--asosiy-matn)' }}
+            >
+              {t('Fikr va taklif yuborish')}
+            </button>
+            <span aria-hidden="true">·</span>
+            <p>{t('© 2026 Avto Akademiya')}</p>
+          </div>
         </div>
       </footer>
+
+      {feedbackOpen && <FeedbackModal page={screen} onClose={() => setFeedbackOpen(false)} />}
     </div>
   );
 }

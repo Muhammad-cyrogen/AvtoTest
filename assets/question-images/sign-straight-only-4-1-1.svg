@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" width="640" height="300">
+  <rect x="0" y="0" width="640" height="300" rx="16" fill="#F4F3EE"/>
+  <rect x="313" y="246" width="14" height="40" rx="4" fill="#94A3B8"/>
+  <!-- 4.1.1 To'g'riga harakatlanish -->
+  <circle cx="320" cy="148" r="112" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="8"/>
+  <circle cx="320" cy="148" r="116" fill="none" stroke="#1E3A8A" stroke-width="2"/>
+  <path d="M320 76 L364 126 H336 V218 H304 V126 H276 Z" fill="#FFFFFF"/>
+  <rect x="20" y="20" width="64" height="28" rx="8" fill="#FFFFFF" stroke="#D5D2C8" stroke-width="1.5"/>
+  <text x="52" y="39" text-anchor="middle" fill="#475467" font-size="13" font-weight="700" font-family="system-ui, -apple-system, sans-serif">4.1.1</text>
+</svg>

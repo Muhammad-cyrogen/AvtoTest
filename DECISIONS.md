@@ -17,12 +17,16 @@ Qarorlar jurnali: `sana · qaror · sabab`.
 - 2026-12-23 · **V1 tillari: faqat UZ lotin va UZ kirill (`RU` v2'ga o'tkazildi)** · Birinchi versiyada kontent tayyorlash va interfeysni soddalashtirish uchun.
 - 2026-12-23 · **V1'da Yorug' va Tungi rejim (Light / Dark mode) qo'llab-quvvatlanadi** · Foydalanuvchi kechki vaqtda test yechganda ko'z qulayligini ta'minlash uchun v1 dizayn tizimiga kiritildi (avvalgi "faqat yorug'" qarori bekor qilindi).
 - 2026-12-23 · **Dizayn tizimi tasdiqlandi (Iliq Akademiya — Yorug' va Tungi rejim)** · Duolingo'dagidek tushunarli tartib, iliq va ishonchli ohang, faqat `UZ Lat | UZ Kir` alifbolari va kechki qulaylik uchun Dark mode bilan yakunlandi.
+- 2026-12-24 · **Dastlabki baza: 60 ta YHQ savoli, 10 ta kategoriya, 15 ta rasmli savol** · Rasmiy 20 savollik imtihon har safar xilma-xil bo'lishi uchun; barcha savol va SVG belgilar O'zbekiston YHQ ochiq matni asosida o'zimiz tayyorladik (`006_sprint6_seed_questions.sql`).
+- 2026-12-24 · **Yangi savol rasmlari `public/question-images/` orqali (Vercel) beriladi** · Storage'ga anon kalit bilan yuklash RLS bilan yopiq; statik fayl tez va bepul. Admin panel orqali yuklanadigan rasmlar avvalgidek Supabase Storage'da qoladi.
+- 2026-12-24 · **Fikr yig'ish kanali: sayt ichidagi "Fikr va taklif yuborish" shakli (`public.feedback`)** · Tashqi xizmatsiz, mehmon ham yubora oladi, soatiga 5 ta limit bilan spamdan himoyalangan.
+- 2026-12-24 · **Backup: haftalik lokal JSON eksport (`npm run backup`)** · Bepul tarifda avtomatik backup'ni yuklab olish cheklangan; sxema migratsiyalarda, ma'lumotlar `backups/` (git'dan tashqarida).
+- 2026-12-24 · **3 oylik KPI: kamida 10 ta faol foydalanuvchi** · Sinov bosqichi uchun realistik maqsad; foydalanuvchi qarori.
+- 2026-12-24 · **Birinchi foydalanuvchilar kanali: do'stlar va tanishlar orasida tarqatish** · 0 dollarlik byudjet va 10 kishilik KPI uchun eng tez yo'l; foydalanuvchi qarori.
 
 ## OCHIQ SAVOLLAR
 
-- **Birinchi 3 oydagi aniq muvaffaqiyat ko'rsatkichi (KPI)** — `critic` bosqichi yoki `S6` (ishga tushirish) sprintida aniqlanadi.
-- **Birinchi 10–50 ta foydalanuvchini jalb qilish kanali** — `critic` bosqichi va `S6` sprintida hal qilinadi.
-- **Brauzer orqali ochiq manbalardan yig'iladigan savol va rasmlarning mualliflik/dolzarblik tekshiruvi** — `critic` bosqichi hamda `S2`/`S5` sprintlarida hal qilinadi.
+- Hozircha ochiq savol yo'q. (KPI va foydalanuvchi kanali 2026-12-24 da yopildi; savol/rasm mualliflik masalasi 2026-12-22 qarori — "o'zimiz tayyorlaymiz" — bilan yopilgan.)
 
 ---
 
