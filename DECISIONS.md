@@ -23,6 +23,7 @@ Qarorlar jurnali: `sana · qaror · sabab`.
 - 2026-12-24 · **Backup: haftalik lokal JSON eksport (`npm run backup`)** · Bepul tarifda avtomatik backup'ni yuklab olish cheklangan; sxema migratsiyalarda, ma'lumotlar `backups/` (git'dan tashqarida).
 - 2026-12-24 · **3 oylik KPI: kamida 10 ta faol foydalanuvchi** · Sinov bosqichi uchun realistik maqsad; foydalanuvchi qarori.
 - 2026-12-24 · **Birinchi foydalanuvchilar kanali: do'stlar va tanishlar orasida tarqatish** · 0 dollarlik byudjet va 10 kishilik KPI uchun eng tez yo'l; foydalanuvchi qarori.
+- 2026-12-25 · **Imtihon rejimida darhol yashil/qizil natija indikatori** · Foydalanuvchi talabi bilan (O'zbekiston real YHXX imtihonidek): har bir savol bir marta belgilanadi, serverda tekshirilib faqat `is_correct` qaytadi — 1–20 raqamlari va tanlangan javob darhol yashil/qizil bo'ladi; javob kalitlari oldindan yopiq qoladi, batafsil YHQ izohi esa yakuniy natijada ochiladi (`009_sprint6_exam_instant_status.sql`).
 
 ## OCHIQ SAVOLLAR
 

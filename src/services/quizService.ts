@@ -340,6 +340,7 @@ export async function startServerTestSession(config: QuizConfig): Promise<StartS
       questions: sortOptions(raw.questions ?? []),
       answers: raw.answers ?? {},
       feedback: raw.feedback ?? {},
+      examResults: {},
     },
   };
 }
@@ -367,6 +368,7 @@ export async function fetchActiveTestSession(
     questions?: Question[];
     answers?: Record<string, string>;
     feedback?: Record<string, LearningFeedback>;
+    exam_results?: Record<string, boolean>;
     result?: RawServerReviewPayload;
   };
 
@@ -387,6 +389,7 @@ export async function fetchActiveTestSession(
         questions: sortOptions(raw.questions ?? []),
         answers: raw.answers ?? {},
         feedback: raw.feedback ?? {},
+        examResults: raw.exam_results ?? {},
       },
     };
   }
@@ -406,6 +409,7 @@ export type SubmitAnswerResponse =
       status: 'saved';
       mode: 'exam';
       selected_option_id: string;
+      is_correct: boolean;
     }
   | {
       status: 'expired_finished';
@@ -439,6 +443,7 @@ export async function submitServerSessionAnswer(params: {
     status: string;
     mode?: QuizMode;
     selected_option_id?: string;
+    is_correct?: boolean;
     feedback?: LearningFeedback;
     attempt_status?: AttemptStatus;
     result?: RawServerReviewPayload;
@@ -473,6 +478,7 @@ export async function submitServerSessionAnswer(params: {
     status: 'saved',
     mode: 'exam',
     selected_option_id: raw.selected_option_id ?? params.selectedOptionId,
+    is_correct: Boolean(raw.is_correct),
   };
 }
 

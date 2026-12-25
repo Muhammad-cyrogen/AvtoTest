@@ -83,6 +83,9 @@ export function QuizPage({
   const [feedbackMap, setFeedbackMap] = useState<Record<string, LearningFeedback>>(
     initialSession?.feedback ?? {}
   );
+  const [examResults, setExamResults] = useState<Record<string, boolean>>(
+    initialSession?.examResults ?? {}
+  );
 
   // Tarmoq uzilganda serverga yuborilmagan javoblarni saqlab turamiz
   const [pendingSync, setPendingSync] = useState<Record<string, string>>({});
@@ -145,6 +148,7 @@ export function QuizPage({
     setQuestions(nextSession.questions);
     setSelectedOptionIds(nextSession.answers ?? {});
     setFeedbackMap(nextSession.feedback ?? {});
+    setExamResults(nextSession.examResults ?? {});
     setPendingSync({});
     setSyncError(null);
     setFinishError(null);
@@ -237,6 +241,8 @@ export function QuizPage({
         }
         if (res.status === 'saved' && res.mode === 'learning') {
           setFeedbackMap((prev) => ({ ...prev, [qId]: res.feedback }));
+        } else if (res.status === 'saved' && res.mode === 'exam') {
+          setExamResults((prev) => ({ ...prev, [qId]: res.is_correct }));
         }
       } catch {
         stillFailed[qId] = optId;
@@ -347,21 +353,30 @@ export function QuizPage({
     : undefined;
   const currentFeedback = currentQuestion ? feedbackMap[currentQuestion.id] : undefined;
   const showLearningFeedback = isLearning && Boolean(currentFeedback);
+  const currentExamResult =
+    !isLearning && currentQuestion && currentQuestion.id in examResults
+      ? examResults[currentQuestion.id]
+      : undefined;
+  const isCurrentQuestionLocked =
+    showLearningFeedback || currentExamResult !== undefined;
 
   const handleSelectOption = async (questionId: string, optionId: string) => {
     if (!attemptId || submitting) return;
-    // O'rganish rejimida javob serverda tekshirilgach qayta o'zgartirilmaydi
-    if (isLearning && (feedbackMap[questionId] || checkingQuestionId === questionId)) return;
+    // Har ikki rejimda ham savol serverda tekshirilgach qayta o'zgartirilmaydi
+    if (
+      checkingQuestionId === questionId ||
+      (isLearning && feedbackMap[questionId]) ||
+      (!isLearning && questionId in examResults)
+    ) {
+      return;
+    }
 
     setSyncError(null);
     setSelectedOptionIds((prev) => ({
       ...prev,
       [questionId]: optionId,
     }));
-
-    if (isLearning) {
-      setCheckingQuestionId(questionId);
-    }
+    setCheckingQuestionId(questionId);
 
     try {
       const res = await submitServerSessionAnswer({
@@ -377,9 +392,16 @@ export function QuizPage({
       }
 
       if (res.status === 'saved' && res.mode === 'learning') {
+        setSelectedOptionIds((prev) => ({ ...prev, [questionId]: res.selected_option_id }));
         setFeedbackMap((prev) => ({
           ...prev,
           [questionId]: res.feedback,
+        }));
+      } else if (res.status === 'saved' && res.mode === 'exam') {
+        setSelectedOptionIds((prev) => ({ ...prev, [questionId]: res.selected_option_id }));
+        setExamResults((prev) => ({
+          ...prev,
+          [questionId]: res.is_correct,
         }));
       }
 
@@ -401,9 +423,7 @@ export function QuizPage({
           : "Internet aloqasi uzilgan. Javobingiz saqlab turilibdi — ulanish tiklangach avtomatik yuboriladi."
       );
     } finally {
-      if (isLearning) {
-        setCheckingQuestionId(null);
-      }
+      setCheckingQuestionId(null);
     }
   };
 
@@ -778,10 +798,10 @@ export function QuizPage({
               </span>
             </div>
 
-            {/* Savol raqamlari qatori (DESIGN.md) */}
+            {/* Savol raqamlari qatori (DESIGN.md: 1–20 bitta qatorda, to'g'ri yashil / noto'g'ri qizil) */}
             <nav
               aria-label={t("Savollar ro'yxati")}
-              className={`flex items-center gap-1.5 sm:flex-wrap sm:justify-center sm:gap-2 ${
+              className={`flex items-center gap-1.5 sm:flex-wrap sm:justify-center sm:gap-1.5 ${
                 questions.length > 20
                   ? 'flex-nowrap justify-start overflow-x-auto pb-1 sm:overflow-visible sm:pb-0'
                   : 'flex-wrap justify-center'
@@ -791,26 +811,47 @@ export function QuizPage({
                 const isActive = idx === currentIndex;
                 const isAnswered = Boolean(selectedOptionIds[q.id]);
                 const fb = feedbackMap[q.id];
+                const gradedResult: boolean | undefined = isLearning
+                  ? fb?.is_correct
+                  : q.id in examResults
+                    ? examResults[q.id]
+                    : undefined;
 
                 let style: React.CSSProperties;
-                if (isActive) {
+                if (gradedResult !== undefined) {
+                  if (gradedResult) {
+                    style = isActive
+                      ? {
+                          backgroundColor: 'var(--muvaffaqiyat)',
+                          borderColor: 'var(--muvaffaqiyat)',
+                          color: '#FFFFFF',
+                          boxShadow: '0 0 0 2px var(--fon), 0 0 0 4px var(--asosiy)',
+                        }
+                      : {
+                          backgroundColor: 'var(--muvaffaqiyat-fon)',
+                          borderColor: 'var(--muvaffaqiyat-chegara)',
+                          color: 'var(--muvaffaqiyat)',
+                        };
+                  } else {
+                    style = isActive
+                      ? {
+                          backgroundColor: 'var(--xato)',
+                          borderColor: 'var(--xato)',
+                          color: '#FFFFFF',
+                          boxShadow: '0 0 0 2px var(--fon), 0 0 0 4px var(--asosiy)',
+                        }
+                      : {
+                          backgroundColor: 'var(--xato-fon)',
+                          borderColor: 'var(--xato-chegara)',
+                          color: 'var(--xato)',
+                        };
+                  }
+                } else if (isActive) {
                   style = {
                     backgroundColor: 'var(--asosiy)',
                     borderColor: 'var(--asosiy)',
                     color: '#FFFFFF',
                   };
-                } else if (isLearning && fb) {
-                  style = fb.is_correct
-                    ? {
-                        backgroundColor: 'var(--muvaffaqiyat-fon)',
-                        borderColor: 'var(--muvaffaqiyat-chegara)',
-                        color: 'var(--muvaffaqiyat)',
-                      }
-                    : {
-                        backgroundColor: 'var(--xato-fon)',
-                        borderColor: 'var(--xato-chegara)',
-                        color: 'var(--xato)',
-                      };
                 } else if (isAnswered) {
                   style = {
                     backgroundColor: 'var(--asosiy-yumshoq)',
@@ -830,7 +871,7 @@ export function QuizPage({
                     key={q.id}
                     type="button"
                     onClick={() => goToIndex(idx)}
-                    className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border text-xs font-bold tabular-nums transition-colors sm:h-9 sm:w-9 sm:text-sm"
+                    className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border text-xs font-bold tabular-nums transition-colors sm:h-[30px] sm:w-[30px] sm:text-[13px]"
                     style={style}
                   >
                     {idx + 1}
@@ -955,6 +996,37 @@ export function QuizPage({
                         border: '1px solid var(--chegara)',
                       };
                     }
+                  } else if (currentExamResult !== undefined) {
+                    if (isSelected && currentExamResult) {
+                      cardStyle = {
+                        backgroundColor: 'var(--muvaffaqiyat-fon)',
+                        borderColor: 'var(--muvaffaqiyat-chegara)',
+                      };
+                      badgeStyle = {
+                        backgroundColor: 'var(--muvaffaqiyat)',
+                        color: '#FFFFFF',
+                      };
+                    } else if (isSelected && !currentExamResult) {
+                      cardStyle = {
+                        backgroundColor: 'var(--xato-fon)',
+                        borderColor: 'var(--xato-chegara)',
+                      };
+                      badgeStyle = {
+                        backgroundColor: 'var(--xato)',
+                        color: '#FFFFFF',
+                      };
+                    } else {
+                      cardStyle = {
+                        backgroundColor: 'var(--sirt)',
+                        borderColor: 'var(--chegara)',
+                        opacity: 0.72,
+                      };
+                      badgeStyle = {
+                        backgroundColor: 'var(--fon)',
+                        color: 'var(--matn-ikkinchi)',
+                        border: '1px solid var(--chegara)',
+                      };
+                    }
                   } else if (isSelected) {
                     cardStyle = {
                       backgroundColor: 'var(--asosiy-yumshoq)',
@@ -983,10 +1055,10 @@ export function QuizPage({
                       type="button"
                       role="radio"
                       aria-checked={isSelected}
-                      disabled={showLearningFeedback || checkingQuestionId === currentQuestion.id}
+                      disabled={isCurrentQuestionLocked || checkingQuestionId === currentQuestion.id}
                       onClick={() => void handleSelectOption(currentQuestion.id, option.id)}
                       className={`flex min-h-[54px] w-full items-center gap-3.5 rounded-xl border-[1.5px] px-4 py-3 text-left transition-all ${
-                        showLearningFeedback ? 'cursor-default' : 'cursor-pointer'
+                        isCurrentQuestionLocked ? 'cursor-default' : 'cursor-pointer'
                       }`}
                       style={cardStyle}
                     >
@@ -1014,7 +1086,16 @@ export function QuizPage({
                       {showLearningFeedback && isSelected && !isOptionCorrect && (
                         <XCircle className="h-5 w-5 shrink-0" style={{ color: 'var(--xato)' }} />
                       )}
-                      {!showLearningFeedback && !isChecking && isSelected && (
+                      {currentExamResult !== undefined && isSelected && currentExamResult && (
+                        <CheckCircle2
+                          className="h-5 w-5 shrink-0"
+                          style={{ color: 'var(--muvaffaqiyat)' }}
+                        />
+                      )}
+                      {currentExamResult !== undefined && isSelected && !currentExamResult && (
+                        <XCircle className="h-5 w-5 shrink-0" style={{ color: 'var(--xato)' }} />
+                      )}
+                      {!isCurrentQuestionLocked && !isChecking && isSelected && (
                         <CheckCircle2
                           className="h-5 w-5 shrink-0"
                           style={{ color: 'var(--asosiy-matn)' }}

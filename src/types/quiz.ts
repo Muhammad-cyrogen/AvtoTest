@@ -124,6 +124,7 @@ export interface ActiveSessionData {
   questions: Question[];
   answers: Record<string, string>;
   feedback: Record<string, LearningFeedback>;
+  examResults?: Record<string, boolean>;
 }
 
 export interface AttemptAnswerPayload {
